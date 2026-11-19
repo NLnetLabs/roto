@@ -497,6 +497,9 @@ pub fn built_ins() -> Library {
             let mut hasher = DefaultHasher::new();
             let hasher_ptr = &raw mut hasher;
             unsafe { (v.hash_fn)(hasher_ptr, x.0) };
+            if let Some(f) = v.drop_fn {
+                unsafe { f(x.0) }
+            }
             hasher.finish()
         }
 
