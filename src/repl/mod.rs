@@ -895,7 +895,6 @@ pub(crate) fn repl(rt: &Runtime<NoCtx>) -> Result<(), RotoReport> {
         match readline {
             Ok(Output::Text(text)) => {
                 if is_blank(&text) {
-                    println!();
                     continue;
                 }
                 match handle_line(&mut ctx, &text) {
