@@ -3,7 +3,8 @@ use rotoline::{
     Output, Signal,
     bindings::{Action, KeyMap},
     crossterm::event::{KeyCode, KeyModifiers},
-    prompt::Prompt,
+    highlight::Highlighter,
+    prompt::{BufferInfo, LineInfo, Prompt},
     validate::Validator,
 };
 use std::ops::ControlFlow;
@@ -846,18 +847,36 @@ impl Validator for RotoValidator {
 
 struct RotoPrompt;
 
+impl RotoPrompt {
+    fn align(info: &BufferInfo) -> usize {
+        let computed =
+            1 + ((info.total_lines.0 + 1) as f64).log10().ceil() as usize;
+        computed.max(2)
+    }
+}
+
 impl Prompt for RotoPrompt {
-    fn line_prefix(
-        &mut self,
-        info: &rotoline::prompt::LineInfo,
-    ) -> Option<String> {
+    fn line_prefix(&mut self, info: &LineInfo) -> Option<String> {
+        let align = Self::align(&info.buffer);
+
         if info.continuation {
-            Some("    ".into())
-        } else if info.line == 1 {
-            Some(">>> ".into())
+            Some(format!("{}{:>align$}│ {}", ansi::DIM, " ", ansi::RESET))
         } else {
-            Some("... ".into())
+            Some(format!(
+                "{}{:>align$}│ {}",
+                ansi::DIM,
+                info.line,
+                ansi::RESET
+            ))
         }
+    }
+}
+
+struct RotoHighlighter;
+
+impl Highlighter for RotoHighlighter {
+    fn highlight(&mut self, buffer: &str) -> rotoline::highlight::StyledStr {
+        crate::highlight::highlight(buffer)
     }
 }
 
@@ -878,6 +897,7 @@ pub(crate) fn repl(rt: &Runtime<NoCtx>) -> Result<(), RotoReport> {
     let mut rl = rotoline::Reader::new()
         .with_validator(RotoValidator)
         .with_prompt(RotoPrompt)
+        .with_highlighter(RotoHighlighter)
         .with_bindings(bindings);
 
     println!("{}", version());
@@ -886,6 +906,7 @@ pub(crate) fn repl(rt: &Runtime<NoCtx>) -> Result<(), RotoReport> {
         match readline {
             Ok(Output::Text(text)) => {
                 if is_blank(&text) {
+                    println!();
                     continue;
                 }
                 match handle_line(&mut ctx, &text) {
