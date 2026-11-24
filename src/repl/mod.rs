@@ -1,12 +1,11 @@
-#![cfg(feature = "repl")]
-use rustyline::error::ReadlineError;
-use rustyline::validate::{ValidationContext, ValidationResult, Validator};
-use rustyline::{
-    Cmd, Completer, Editor, EventHandler, Helper, Highlighter, Hinter,
-    KeyCode, KeyEvent, Modifiers, history::DefaultHistory,
-};
-
 use indexmap::{IndexMap, IndexSet};
+use rotoline::{
+    Output, Signal,
+    bindings::{Action, KeyMap},
+    crossterm::event::{KeyCode, KeyModifiers},
+    prompt::Prompt,
+    validate::Validator,
+};
 use std::ops::ControlFlow;
 
 use crate::{
@@ -34,28 +33,6 @@ use crate::{
 mod builtin;
 mod command;
 mod wrap;
-
-#[derive(Completer, Helper, Highlighter, Hinter)]
-struct ReplHelper;
-
-impl Validator for ReplHelper {
-    fn validate(
-        &self,
-        ctx: &mut ValidationContext,
-    ) -> rustyline::Result<ValidationResult> {
-        if is_blank(ctx.input()) {
-            return Ok(ValidationResult::Valid(None));
-        }
-
-        let mut spans = Spans::default();
-        match Parser::parse_repl_stmt(0, &mut spans, ctx.input()) {
-            Err(e) if matches!(e.kind, ParseErrorKind::EndOfInput) => {
-                Ok(ValidationResult::Incomplete)
-            }
-            _ => Ok(ValidationResult::Valid(None)),
-        }
-    }
-}
 
 /// REPL input classification
 #[derive(Debug)]
@@ -851,6 +828,39 @@ fn version() -> &'static str {
     )
 }
 
+struct RotoValidator;
+
+impl Validator for RotoValidator {
+    fn is_valid(&mut self, buffer: &str) -> bool {
+        if is_blank(buffer) {
+            return true;
+        }
+
+        let mut spans = Spans::default();
+        match Parser::parse_repl_stmt(0, &mut spans, buffer) {
+            Err(e) if matches!(e.kind, ParseErrorKind::EndOfInput) => false,
+            _ => true,
+        }
+    }
+}
+
+struct RotoPrompt;
+
+impl Prompt for RotoPrompt {
+    fn line_prefix(
+        &mut self,
+        info: &rotoline::prompt::LineInfo,
+    ) -> Option<String> {
+        if info.continuation {
+            Some("    ".into())
+        } else if info.line == 1 {
+            Some(">>> ".into())
+        } else {
+            Some("... ".into())
+        }
+    }
+}
+
 pub(crate) fn repl(rt: &Runtime<NoCtx>) -> Result<(), RotoReport> {
     let rt = repl_runtime(rt);
     let mut session = Session::new(&rt);
@@ -859,23 +869,26 @@ pub(crate) fn repl(rt: &Runtime<NoCtx>) -> Result<(), RotoReport> {
         session: &mut session,
         commands: &commands,
     };
-    let mut rl = Editor::<ReplHelper, DefaultHistory>::new().unwrap();
-    rl.set_helper(Some(ReplHelper));
-    rl.bind_sequence(
-        KeyEvent(KeyCode::Char('s'), Modifiers::CTRL),
-        EventHandler::Simple(Cmd::Newline),
-    );
+
+    let mut bindings = KeyMap::emacs();
+    bindings
+        .group(KeyModifiers::CONTROL)
+        .bind(KeyCode::Char('s'), Action::Newline);
+
+    let mut rl = rotoline::Reader::new()
+        .with_validator(RotoValidator)
+        .with_prompt(RotoPrompt)
+        .with_bindings(bindings);
 
     println!("{}", version());
     loop {
-        let readline = rl.readline("roto> ");
+        let readline = rl.read();
         match readline {
-            Ok(line) => {
-                if is_blank(&line) {
+            Ok(Output::Text(text)) => {
+                if is_blank(&text) {
                     continue;
                 }
-                let _ = rl.add_history_entry(line.as_str());
-                match handle_line(&mut ctx, &line) {
+                match handle_line(&mut ctx, &text) {
                     Ok(ControlFlow::Continue(Some(text))) => {
                         println!("{text}")
                     }
@@ -884,10 +897,11 @@ pub(crate) fn repl(rt: &Runtime<NoCtx>) -> Result<(), RotoReport> {
                     Err(e) => eprintln!("{e}"),
                 }
             }
-            Err(ReadlineError::Interrupted) => {
+            Ok(Output::Signal(Signal::CtrlC)) => {
                 println!("Keyboard Interrupt");
+                break;
             }
-            Err(ReadlineError::Eof) => {
+            Ok(Output::Signal(Signal::CtrlD)) => {
                 break;
             }
             Err(err) => {
