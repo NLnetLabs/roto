@@ -107,7 +107,25 @@ impl<Ctx: OptCtx> Runtime<Ctx> {
     /// If the path is a file, then that file will be loaded. If the path is a
     /// directory, the directory will be scanned for modules.
     pub fn check(&self, path: impl Load) -> Result<(), RotoReport> {
-        path.load()?.resolve(self)?.parse()?.typecheck(self)?;
+        self.check_with_deps(path, &[])
+    }
+
+    /// Check a script for syntax and typechecking errors with dependencies.
+    ///
+    /// If the path is a file, then that file will be loaded. If the path is a
+    /// directory, the directory will be scanned for modules.
+    pub fn check_with_deps(
+        &self,
+        path: impl Load,
+        deps: &[&str],
+    ) -> Result<(), RotoReport> {
+        let mut pkg = path.load()?;
+
+        for dep in deps {
+            pkg.add_dependency(dep);
+        }
+
+        pkg.resolve(self)?.parse()?.typecheck(self)?;
         Ok(())
     }
 
@@ -116,13 +134,10 @@ impl<Ctx: OptCtx> Runtime<Ctx> {
     /// If the path is a file, then that file will be loaded. If the path is a
     /// directory, the directory will be scanned for modules.
     pub fn compile(&self, path: impl Load) -> Result<Blob<Ctx>, RotoReport> {
-        let this = path.load()?.resolve(self)?;
-        let checked = this.parse()?.typecheck(self)?;
-        let pkg = checked.lower_to_mir().lower_to_lir().codegen();
-        Ok(pkg)
+        self.compile_with_deps(path, &[])
     }
 
-    /// Compile a script.
+    /// Compile a script with dependencies.
     ///
     /// If the path is a file, then that file will be loaded. If the path is a
     /// directory, the directory will be scanned for modules.

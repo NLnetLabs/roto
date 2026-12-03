@@ -3,8 +3,8 @@ use std::{fs::File, path::PathBuf, process::ExitCode};
 use clap::{Parser, Subcommand};
 
 use crate::{
-    RotoError, RotoReport, Runtime, fmt::fmt_path, load::LoadError,
-    runtime::context::OptCtx,
+    RotoError, RotoReport, Runtime, deps::Directory, fmt::fmt_path,
+    load::LoadError, runtime::context::OptCtx,
 };
 
 #[derive(Parser)]
@@ -17,34 +17,55 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Generate documentation for the runtime
+    /// Generate documentation for the runtime.
     Doc {
         #[arg()]
         path: PathBuf,
     },
-    /// Type check a script
+    /// Type check a script.
     Check {
         #[arg()]
         file: PathBuf,
+        /// Override the dep source with this folder.
+        #[arg(long = "dep-folder")]
+        dep_folder: Option<PathBuf>,
+        /// Specify dependencies for the script.
+        #[arg(long = "dep")]
+        deps: Vec<String>,
     },
-    /// Test a script
+    /// Run the tests in script.
     Test {
         #[arg()]
         file: PathBuf,
+        /// Override the dep source with this folder.
+        #[arg(long = "dep-folder")]
+        dep_folder: Option<PathBuf>,
+        /// Specify dependencies for the script.
+        #[arg(long = "dep")]
+        deps: Vec<String>,
     },
-    /// Run a script's function
+    /// Run a function from a script.
     Run {
+        /// The script to get the function from.
         #[arg()]
         file: PathBuf,
+        /// Function in the script to run.
         #[arg(default_value = "main")]
         function: String,
+        /// Print timings.
         #[arg(long = "timings")]
         timings: bool,
+        /// Override the dep source with this folder.
+        #[arg(long = "dep-folder")]
+        dep_folder: Option<PathBuf>,
+        /// Specify dependencies for the script.
+        #[arg(long = "dep")]
+        deps: Vec<String>,
     },
     #[cfg(feature = "repl")]
-    /// Run roto REPL
+    /// Run Roto REPL.
     Repl,
-    /// Format a Roto file
+    /// Format a Roto file.
     Fmt {
         #[arg(long = "check")]
         check: bool,
@@ -64,6 +85,8 @@ enum Command {
 ///  - `check`: type check a script
 ///  - `test`: run tests for a script
 ///  - `run`: run a function of a script
+///  - `repl`: run the repl (only when the `repl` feature is enabled)
+///  - `fmt`: format a file
 pub fn cli(rt: &Runtime<impl OptCtx>) -> ExitCode {
     match cli_inner(rt) {
         Ok(()) => ExitCode::SUCCESS,
@@ -81,12 +104,27 @@ fn cli_inner(rt: &Runtime<impl OptCtx>) -> Result<(), RotoReport> {
         Command::Doc { path } => {
             rt.rt.print_documentation(path).unwrap();
         }
-        Command::Check { file } => {
-            rt.check(&**file)?;
+        Command::Check {
+            file,
+            dep_folder,
+            deps,
+        } => {
+            let mut rt = rt.clone();
+            if let Some(f) = dep_folder {
+                rt.set_dependency_source(Directory::new(f));
+            }
+
+            let deps: Vec<_> = deps.iter().map(AsRef::as_ref).collect();
+
+            rt.check_with_deps(&**file, &deps)?;
             println!("All ok!")
         }
-        Command::Test { file } => {
-            let Some(rt) = rt.clone().try_without_ctx() else {
+        Command::Test {
+            file,
+            dep_folder,
+            deps,
+        } => {
+            let Some(mut rt) = rt.clone().try_without_ctx() else {
                 eprintln!("Can only run tests on a Runtime without Context");
                 return Err(RotoReport {
                     errors: vec![RotoError::TestsFailed()],
@@ -94,7 +132,13 @@ fn cli_inner(rt: &Runtime<impl OptCtx>) -> Result<(), RotoReport> {
                 });
             };
 
-            let mut p = rt.compile(&**file)?;
+            if let Some(f) = dep_folder {
+                rt.set_dependency_source(Directory::new(f));
+            }
+
+            let deps: Vec<_> = deps.iter().map(AsRef::as_ref).collect();
+
+            let mut p = rt.compile_with_deps(&**file, &deps)?;
 
             if let Err(()) = p.run_tests() {
                 return Err(RotoReport {
@@ -106,17 +150,25 @@ fn cli_inner(rt: &Runtime<impl OptCtx>) -> Result<(), RotoReport> {
         Command::Run {
             file,
             function,
+            dep_folder,
+            deps,
             timings,
         } => {
-            let Some(rt) = rt.clone().try_without_ctx() else {
+            let Some(mut rt) = rt.clone().try_without_ctx() else {
                 return Err(RotoReport {
                     errors: vec![RotoError::Custom("Can only run a script with a Runtime without Context".into())],
                     ..Default::default()
                 });
             };
 
+            if let Some(f) = dep_folder {
+                rt.set_dependency_source(Directory::new(f));
+            }
+
+            let deps: Vec<_> = deps.iter().map(AsRef::as_ref).collect();
+
             let time1 = std::time::Instant::now();
-            let mut p = rt.compile(&**file)?;
+            let mut p = rt.compile_with_deps(&**file, &deps)?;
             let f =
                 p.get_function::<fn()>(function).map_err(|e| RotoReport {
                     errors: vec![RotoError::CouldNotRetrieveFunction(e)],
