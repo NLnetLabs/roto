@@ -38,6 +38,8 @@ enum Command {
         file: PathBuf,
         #[arg(default_value = "main")]
         function: String,
+        #[arg(long = "timings")]
+        timings: bool,
     },
     #[cfg(feature = "repl")]
     /// Run roto REPL
@@ -101,7 +103,11 @@ fn cli_inner(rt: &Runtime<impl OptCtx>) -> Result<(), RotoReport> {
                 });
             }
         }
-        Command::Run { file, function } => {
+        Command::Run {
+            file,
+            function,
+            timings,
+        } => {
             let Some(rt) = rt.clone().try_without_ctx() else {
                 return Err(RotoReport {
                     errors: vec![RotoError::Custom("Can only run a script with a Runtime without Context".into())],
@@ -109,6 +115,7 @@ fn cli_inner(rt: &Runtime<impl OptCtx>) -> Result<(), RotoReport> {
                 });
             };
 
+            let time1 = std::time::Instant::now();
             let mut p = rt.compile(&**file)?;
             let f =
                 p.get_function::<fn()>(function).map_err(|e| RotoReport {
@@ -116,7 +123,22 @@ fn cli_inner(rt: &Runtime<impl OptCtx>) -> Result<(), RotoReport> {
                     ..Default::default()
                 })?;
 
-            f.call()
+            let time2 = std::time::Instant::now();
+            f.call();
+            let time3 = std::time::Instant::now();
+
+            if *timings {
+                eprintln!();
+                eprintln!("Timings:");
+                eprintln!(
+                    " - Compilation: {}ms",
+                    (time2 - time1).as_millis()
+                );
+                eprintln!(
+                    " - Execution:   {}ms",
+                    (time3 - time2).as_millis()
+                );
+            }
         }
         #[cfg(feature = "repl")]
         Command::Repl => {
