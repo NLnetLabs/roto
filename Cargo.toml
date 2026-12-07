@@ -47,7 +47,7 @@ sealed = "0.6.0"
 indexmap = "2.14.0"
 unicode-width = "0.2.3"
 diffy = { version = "0.5.1", features = ["color"] }
-rotoline = { version = "0.1.0", git = "https://codeberg.org/NLnetLabs/rotoline.git", optional = true }
+rotoline = { version = "0.1.0", optional = true }
 
 [dependencies.cranelift]
 version = "0.136.0"

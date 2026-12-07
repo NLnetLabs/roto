@@ -4,7 +4,7 @@ use rotoline::{
     bindings::{Action, KeyMap},
     crossterm::event::{KeyCode, KeyModifiers},
     highlight::Highlighter,
-    prompt::{BufferInfo, LineInfo, Prompt},
+    prompt::{LineInfo, Prompt},
     validate::Validator,
 };
 use std::ops::ControlFlow;
@@ -847,27 +847,15 @@ impl Validator for RotoValidator {
 
 struct RotoPrompt;
 
-impl RotoPrompt {
-    fn align(info: &BufferInfo) -> usize {
-        let computed =
-            1 + ((info.total_lines.0 + 1) as f64).log10().ceil() as usize;
-        computed.max(2)
-    }
-}
+static DIM: &str = "\x1B[2m";
+static RESET: &str = "\x1B[m";
 
 impl Prompt for RotoPrompt {
     fn line_prefix(&mut self, info: &LineInfo) -> Option<String> {
-        let align = Self::align(&info.buffer);
-
-        if info.continuation {
-            Some(format!("{}{:>align$}│ {}", ansi::DIM, " ", ansi::RESET))
+        if info.line == 1 && !info.continuation {
+            Some(format!("{DIM}>>> {RESET}"))
         } else {
-            Some(format!(
-                "{}{:>align$}│ {}",
-                ansi::DIM,
-                info.line,
-                ansi::RESET
-            ))
+            Some(format!("{DIM}... {RESET}"))
         }
     }
 }
