@@ -1,0 +1,7 @@
+fn f(c: bool) -> i32 {
+    while true {
+        if false {
+            return 4;
+        }
+    }
+}

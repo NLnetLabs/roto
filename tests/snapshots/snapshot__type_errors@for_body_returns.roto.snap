@@ -1,0 +1,14 @@
+---
+source: tests/snapshot.rs
+expression: string
+input_file: tests/scripts/type_errors/for_body_returns.roto
+---
+Error: Type error: mismatched types
+   ╭─[ tests/scripts/type_errors/for_body_returns.roto:1:28 ]
+   │
+ 1 │ ╭─▶ fn f(xs: List[i32]) -> i32 {
+   ┆ ┆   
+ 5 │ ├─▶ }
+   │ │       
+   │ ╰─────── expected `i32`, found `()`
+───╯
