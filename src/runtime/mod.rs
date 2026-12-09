@@ -14,7 +14,11 @@ mod tests;
 #[cfg(feature = "cli")]
 use std::process::ExitCode;
 use std::{
-    any::TypeId, collections::HashMap, marker::PhantomData, ptr, slice, str,
+    any::TypeId,
+    collections::HashMap,
+    hash::{DefaultHasher, Hash},
+    marker::PhantomData,
+    ptr, slice, str,
     sync::Arc,
 };
 
@@ -29,7 +33,8 @@ use crate::{
     },
     typechecker::scope::{DeclarationKind, ScopeType},
     value::{
-        CloneFn, DropFn, DynVal, EqFn, Ty, TypeDescription, TypeRegistry,
+        CloneFn, DropFn, DynVal, EqFn, HashFn, Ty, TypeDescription,
+        TypeRegistry, Value,
     },
 };
 use context::ContextDescription;
@@ -446,6 +451,15 @@ pub(crate) unsafe extern "C" fn extern_eq<T: PartialEq + 'static>(
     x.eq(y)
 }
 
+pub(crate) unsafe extern "C" fn extern_hash<T: Value>(
+    hasher: *mut DefaultHasher,
+    x: *const (),
+) {
+    let hasher = unsafe { &mut *hasher };
+    let x = unsafe { &*x.cast::<T::Transformed>() };
+    <T as Value>::hash(x, hasher);
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct RuntimeType {
     /// The name the type can be referenced by from Roto
@@ -461,6 +475,9 @@ pub(crate) struct RuntimeType {
 
     /// Equality function
     eq_fn: EqFn,
+
+    /// Hash function
+    hash_fn: HashFn,
 
     /// Layout of the type
     layout: Layout,
@@ -484,6 +501,10 @@ impl RuntimeType {
 
     pub fn eq_fn(&self) -> EqFn {
         self.eq_fn
+    }
+
+    pub fn hash_fn(&self) -> HashFn {
+        self.hash_fn
     }
 
     pub fn layout(&self) -> Layout {
@@ -679,6 +700,7 @@ impl Rt {
             type_id: ty.type_id,
             movability: ty.movability.clone(),
             eq_fn: ty.eq_fn,
+            hash_fn: ty.hash_fn,
             layout: ty.layout.clone(),
             _docstring: ty.doc.clone(),
         });

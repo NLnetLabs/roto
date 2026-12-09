@@ -758,6 +758,7 @@ pub fn eval(
 
                 vars.insert(to.clone(), IrValue::Bool(res));
             }
+            Instruction::Hash { .. } => todo!(),
             Instruction::InitString {
                 to,
                 string,

@@ -1061,7 +1061,7 @@ fn int_var() {
 
 #[test]
 fn issue_52() {
-    #[derive(Clone, PartialEq, Eq)]
+    #[derive(Clone, Hash, PartialEq, Eq)]
     struct Foo {
         _x: i32,
     }
@@ -1092,7 +1092,7 @@ fn issue_52() {
 
 #[test]
 fn register_with_non_registered_type() {
-    #[derive(Clone, PartialEq, Eq)]
+    #[derive(Clone, Hash, PartialEq, Eq)]
     struct Foo {
         _x: i32,
     }
@@ -1930,6 +1930,7 @@ fn f_string_and_float_var_2() {
 
 #[test]
 fn arc_type() {
+    use std::hash::Hash;
     use std::sync::atomic::Ordering;
 
     static CLONES: AtomicUsize = AtomicUsize::new(0);
@@ -1939,6 +1940,12 @@ fn arc_type() {
     struct CloneDrop {
         clones: &'static AtomicUsize,
         drops: &'static AtomicUsize,
+    }
+
+    impl Hash for CloneDrop {
+        fn hash<H>(&self, _hasher: &mut H) {
+            todo!()
+        }
     }
 
     impl PartialEq for CloneDrop {
@@ -3513,7 +3520,7 @@ fn mutate() {
         i: AtomicI32,
     }
 
-    #[derive(Copy, Clone, Debug, PartialEq)]
+    #[derive(Copy, Clone, Debug, Hash, PartialEq)]
     struct Ptr(*mut MyType);
 
     unsafe impl Send for Ptr {}
@@ -3567,7 +3574,7 @@ fn mutate() {
 
 #[test]
 fn return_vec() {
-    #[derive(Clone, Debug, Default, PartialEq)]
+    #[derive(Clone, Debug, Default, Hash, PartialEq)]
     #[allow(dead_code)]
     struct MyType {
         v: Vec<u8>,
@@ -3598,12 +3605,12 @@ fn return_vec() {
 
 #[test]
 fn name_collision() {
-    #[derive(Clone, PartialEq)]
+    #[derive(Clone, Hash, PartialEq)]
     struct A {
         _x: u32,
     }
 
-    #[derive(Clone, PartialEq)]
+    #[derive(Clone, Hash, PartialEq)]
     struct B {
         _x: u32,
     }
@@ -3651,7 +3658,7 @@ fn name_collision() {
 
 #[test]
 fn refcounting_in_a_recursive_function() {
-    #[derive(Debug, Clone, PartialEq)]
+    #[derive(Debug, Clone, Hash, PartialEq)]
     struct Foo;
 
     let rt = Runtime::from_lib(library! {
@@ -3966,7 +3973,7 @@ fn let_declaration_is_by_value() {
 
 #[test]
 fn sigill() {
-    #[derive(PartialEq)]
+    #[derive(PartialEq, Hash)]
     struct Arcane(Arc<()>);
 
     impl Clone for Arcane {
@@ -4382,7 +4389,7 @@ fn register_type_in_module() {
     "#
     );
 
-    #[derive(Clone, PartialEq)]
+    #[derive(Clone, Hash, PartialEq)]
     struct Foo(u32);
 
     let rt = Runtime::from_lib(library! {
@@ -6502,7 +6509,7 @@ fn runtime_type_constant() {
        "#
     );
 
-    #[derive(Clone, PartialEq)]
+    #[derive(Clone, Hash, PartialEq)]
     struct Foo {
         x: i32,
     }
@@ -6538,7 +6545,7 @@ fn zero_sized_registered_type() {
        "#
     );
 
-    #[derive(Clone, PartialEq)]
+    #[derive(Clone, Hash, PartialEq)]
     struct Foo {}
 
     let lib = library! {
@@ -6597,7 +6604,7 @@ fn zero_sized_registered_type_as_argument() {
         "#
     );
 
-    #[derive(Clone, Debug, PartialEq)]
+    #[derive(Clone, Debug, Hash, PartialEq)]
     struct Application;
 
     let lib = library! {
@@ -6781,7 +6788,7 @@ fn get_functions_by_signature() {
 fn module_type_in_args() {
     let s = src!("fn module_type_in_arg(request: dummy.Dummy) {}");
 
-    #[derive(Clone, PartialEq)]
+    #[derive(Clone, Hash, PartialEq)]
     struct Dummy;
 
     let dummy_lib = library! {

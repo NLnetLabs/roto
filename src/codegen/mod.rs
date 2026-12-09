@@ -341,6 +341,9 @@ struct ModuleBuilder {
     /// Signature to use for calls to `eq`
     eq_signature: Signature,
 
+    /// Signature to use for calls to `has`
+    hash_signature: Signature,
+
     /// Signature to use for calls to `init_string`
     init_string_signature: Signature,
 }
@@ -365,6 +368,9 @@ struct FuncGen<'c> {
 
     /// Signature to use for calls to `eq`
     eq_signature: SigRef,
+
+    /// Signature to use for calls to `hash`
+    hash_signature: SigRef,
 
     /// Signature to use for calls to `init_string`
     init_string_signature: SigRef,
@@ -484,6 +490,10 @@ fn codegen_inner<Ctx: OptCtx>(
     eq_signature.params.push(pointer_ty);
     eq_signature.returns.push(AbiParam::new(I8));
 
+    let mut hash_signature = jit.make_signature();
+    hash_signature.params.push(pointer_ty);
+    hash_signature.params.push(pointer_ty);
+
     let mut init_string_signature = jit.make_signature();
     init_string_signature.params.push(pointer_ty);
     init_string_signature.params.push(pointer_ty);
@@ -507,6 +517,7 @@ fn codegen_inner<Ctx: OptCtx>(
         drop_signature,
         clone_signature,
         eq_signature,
+        hash_signature,
         init_string_signature,
     };
 
@@ -795,6 +806,8 @@ impl ModuleBuilder {
             clone_signature: builder
                 .import_signature(self.clone_signature.clone()),
             eq_signature: builder.import_signature(self.eq_signature.clone()),
+            hash_signature: builder
+                .import_signature(self.hash_signature.clone()),
             init_string_signature: builder
                 .import_signature(self.init_string_signature.clone()),
             module: self,
@@ -1304,6 +1317,24 @@ impl<'c> FuncGen<'c> {
                 );
 
                 self.def(var, self.builder.inst_results(inst)[0]);
+            }
+            lir::Instruction::Hash {
+                hasher,
+                val,
+                hash_fn,
+            } => {
+                let (hasher, _) = self.operand(hasher);
+                let (val, _) = self.operand(val);
+
+                let pointer_ty = self.module.pointer_type();
+                let hash_fn = self
+                    .ins()
+                    .iconst(pointer_ty, *hash_fn as *mut u8 as usize as i64);
+                self.builder.ins().call_indirect(
+                    self.hash_signature,
+                    hash_fn,
+                    &[hasher, val],
+                );
             }
             lir::Instruction::Drop { var, drop } => {
                 if let Some(drop) = drop {

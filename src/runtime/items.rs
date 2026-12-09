@@ -2,8 +2,8 @@
 
 use std::any::TypeId;
 
-use crate::runtime::extern_eq;
-use crate::value::{CloneFn, DropFn, EqFn, TypeDescription};
+use crate::runtime::{extern_eq, extern_hash};
+use crate::value::{CloneFn, DropFn, EqFn, HashFn, TypeDescription};
 use crate::{
     Location,
     ast::Identifier,
@@ -218,6 +218,7 @@ pub struct Type {
     pub(crate) layout: Layout,
     pub(crate) movability: Movability,
     pub(crate) eq_fn: EqFn,
+    pub(crate) hash_fn: HashFn,
     pub(crate) location: Location,
 }
 
@@ -235,7 +236,7 @@ impl Type {
     /// use roto::value::Val;
     /// use roto::runtime::items::Type;
     ///
-    /// #[derive(Clone, PartialEq)]
+    /// #[derive(Clone, Hash, PartialEq)]
     /// struct Foo(i32);
     ///
     /// Type::clone::<Val<Foo>>("Foo", "This is a foo!", location!()).unwrap();
@@ -321,6 +322,10 @@ impl Type {
         // same as T::Transformed This way we get a more comprehensible API.
         let eq_fn = extern_eq::<T>;
 
+        // `T` is alright here because for custom types the T will always be the
+        // same as T::Transformed This way we get a more comprehensible API.
+        let hash_fn = extern_hash::<T>;
+
         Ok(Self {
             ident: name,
             rust_name: std::any::type_name::<T>(),
@@ -329,6 +334,7 @@ impl Type {
             layout: ty.layout,
             movability,
             eq_fn,
+            hash_fn,
             location,
         })
     }

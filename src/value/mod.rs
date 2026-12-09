@@ -10,6 +10,7 @@
 use std::{
     any::{TypeId, type_name},
     collections::HashMap,
+    hash::{Hash, Hasher},
     net::IpAddr,
     sync::{LazyLock, Mutex},
 };
@@ -32,7 +33,7 @@ pub(crate) use string::{StringBytes, StringChars, StringLines};
 pub(crate) use string_buf::StringBuf;
 pub use val::Val;
 pub use verdict::Verdict;
-pub(crate) use vtable::{CloneFn, DropFn, EqFn, VTable};
+pub(crate) use vtable::{CloneFn, DropFn, EqFn, HashFn, VTable};
 
 mod dyn_val;
 pub(crate) mod list;
@@ -188,6 +189,9 @@ pub trait Value: Sized + 'static {
     fn name() -> &'static str {
         std::any::type_name::<Self>()
     }
+
+    /// Hash this value
+    fn hash<H: Hasher>(this: &Self::Transformed, hasher: &mut H);
 }
 
 #[cfg(test)]
@@ -257,6 +261,19 @@ where
         let desc = TypeDescription::Verdict(t, e);
         TypeRegistry::store::<Self>(desc)
     }
+
+    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+        match this {
+            Verdict::Accept(x) => {
+                Hash::hash(&1u8, h);
+                A::hash(x, h);
+            }
+            Verdict::Reject(x) => {
+                Hash::hash(&0u8, h);
+                R::hash(x, h);
+            }
+        }
+    }
 }
 
 #[sealed]
@@ -290,6 +307,19 @@ where
         let desc = TypeDescription::Result(t, e);
         TypeRegistry::store::<Self>(desc)
     }
+
+    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+        match this {
+            RotoResult::Ok(x) => {
+                Hash::hash(&1u8, h);
+                T::hash(x, h);
+            }
+            RotoResult::Err(x) => {
+                Hash::hash(&0u8, h);
+                E::hash(x, h);
+            }
+        }
+    }
 }
 
 #[sealed]
@@ -318,6 +348,18 @@ impl<T: Value> Value for Option<T> {
         let desc = TypeDescription::Option(t);
         TypeRegistry::store::<Self>(desc)
     }
+
+    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+        match this {
+            RotoOption::Some(x) => {
+                Hash::hash(&1u8, h);
+                T::hash(x, h);
+            }
+            RotoOption::None => {
+                Hash::hash(&0u8, h);
+            }
+        }
+    }
 }
 
 impl<T> Param<Val<T>> for *mut T {
@@ -342,7 +384,7 @@ impl<T> Param<Val<T>> for *mut T {
 }
 
 #[sealed]
-impl<T: 'static + Clone + PartialEq + Send + Sync> Value for Val<T> {
+impl<T: 'static + Clone + PartialEq + Hash + Send + Sync> Value for Val<T> {
     type Transformed = Self;
     type AsParam = *mut T;
 
@@ -365,6 +407,10 @@ impl<T: 'static + Clone + PartialEq + Send + Sync> Value for Val<T> {
     fn name() -> &'static str {
         std::any::type_name::<T>()
     }
+
+    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+        Hash::hash(this, h)
+    }
 }
 
 #[sealed]
@@ -383,6 +429,10 @@ impl Value for IpAddr {
     #[allow(private_interfaces)]
     fn resolve() -> Ty {
         TypeRegistry::store::<Self>(TypeDescription::Leaf)
+    }
+
+    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+        Hash::hash(this, h)
     }
 }
 
@@ -403,6 +453,10 @@ impl Value for Prefix {
     fn resolve() -> Ty {
         TypeRegistry::store::<Self>(TypeDescription::Leaf)
     }
+
+    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+        Hash::hash(this, h)
+    }
 }
 
 #[sealed]
@@ -421,6 +475,10 @@ impl Value for RotoString {
     #[allow(private_interfaces)]
     fn resolve() -> Ty {
         TypeRegistry::store::<Self>(TypeDescription::Leaf)
+    }
+
+    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+        Hash::hash(this, h)
     }
 }
 
@@ -441,6 +499,10 @@ impl Value for StringBytes {
     fn resolve() -> Ty {
         TypeRegistry::store::<Self>(TypeDescription::Leaf)
     }
+
+    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+        Hash::hash(this, h)
+    }
 }
 
 #[sealed]
@@ -459,6 +521,10 @@ impl Value for StringChars {
     #[allow(private_interfaces)]
     fn resolve() -> Ty {
         TypeRegistry::store::<Self>(TypeDescription::Leaf)
+    }
+
+    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+        Hash::hash(this, h)
     }
 }
 
@@ -479,6 +545,10 @@ impl Value for StringLines {
     fn resolve() -> Ty {
         TypeRegistry::store::<Self>(TypeDescription::Leaf)
     }
+
+    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+        Hash::hash(this, h)
+    }
 }
 
 #[sealed]
@@ -496,6 +566,10 @@ impl Value for ErasedList {
 
     fn resolve() -> Ty {
         TypeRegistry::store::<Self>(TypeDescription::Leaf)
+    }
+
+    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+        Hash::hash(this, h)
     }
 }
 
@@ -519,6 +593,10 @@ impl<T: Value> Value for List<T> {
         let desc = TypeDescription::List(t);
         TypeRegistry::store::<Self>(desc)
     }
+
+    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+        Hash::hash(this, h)
+    }
 }
 
 #[sealed]
@@ -538,6 +616,10 @@ impl Value for VTable {
     #[allow(private_interfaces)]
     fn resolve() -> Ty {
         TypeRegistry::store::<Self>(TypeDescription::Leaf)
+    }
+
+    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+        Hash::hash(this, h)
     }
 }
 
@@ -575,6 +657,10 @@ impl Value for DynVal {
 
     fn resolve() -> Ty {
         TypeRegistry::store::<Self>(TypeDescription::Leaf)
+    }
+
+    fn hash<H: Hasher>(_this: &Self::Transformed, _h: &mut H) {
+        todo!()
     }
 }
 
@@ -618,10 +704,14 @@ impl Value for () {
     fn resolve() -> Ty {
         TypeRegistry::store::<Self>(TypeDescription::Leaf)
     }
+
+    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+        Hash::hash(this, h)
+    }
 }
 
 macro_rules! simple_value {
-    ($t:ty, $ir:ident) => {
+    ($t:ty, $ir:ident, $p:path) => {
         #[cfg(test)]
         impl From<$t> for IrValue {
             fn from(value: $t) -> Self {
@@ -679,20 +769,32 @@ macro_rules! simple_value {
             fn resolve() -> Ty {
                 TypeRegistry::store::<Self>(TypeDescription::Leaf)
             }
+
+            fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+                $p(this, h)
+            }
         }
     };
 }
 
-simple_value!(bool, Bool);
-simple_value!(u8, U8);
-simple_value!(u16, U16);
-simple_value!(u32, U32);
-simple_value!(u64, U64);
-simple_value!(i8, I8);
-simple_value!(i16, I16);
-simple_value!(i32, I32);
-simple_value!(i64, I64);
-simple_value!(f32, F32);
-simple_value!(f64, F64);
-simple_value!(char, Char);
-simple_value!(Asn, Asn);
+fn hash_f32<H: Hasher>(x: &f32, hasher: &mut H) {
+    u32::from_ne_bytes(x.to_ne_bytes()).hash(hasher)
+}
+
+fn hash_f64<H: Hasher>(x: &f64, hasher: &mut H) {
+    u64::from_ne_bytes(x.to_ne_bytes()).hash(hasher)
+}
+
+simple_value!(bool, Bool, Hash::hash);
+simple_value!(u8, U8, Hash::hash);
+simple_value!(u16, U16, Hash::hash);
+simple_value!(u32, U32, Hash::hash);
+simple_value!(u64, U64, Hash::hash);
+simple_value!(i8, I8, Hash::hash);
+simple_value!(i16, I16, Hash::hash);
+simple_value!(i32, I32, Hash::hash);
+simple_value!(i64, I64, Hash::hash);
+simple_value!(f32, F32, hash_f32);
+simple_value!(f64, F64, hash_f64);
+simple_value!(char, Char, Hash::hash);
+simple_value!(Asn, Asn, Hash::hash);

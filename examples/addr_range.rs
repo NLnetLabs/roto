@@ -5,7 +5,7 @@ use roto::{
     value::{Val, Verdict},
 };
 
-#[derive(Clone, PartialEq)]
+#[derive(Clone, Hash, PartialEq)]
 struct AddrRange {
     min: IpAddr,
     max: IpAddr,

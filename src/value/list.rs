@@ -19,6 +19,7 @@
 
 use std::{
     alloc::{Layout, handle_alloc_error},
+    hash::Hash,
     ptr::NonNull,
     sync::{Arc, Mutex},
 };
@@ -161,6 +162,7 @@ pub mod ffi {
 pub mod boundary {
     use std::{
         alloc::Layout,
+        hash::Hash,
         marker::PhantomData,
         mem::{ManuallyDrop, MaybeUninit},
         ptr::NonNull,
@@ -168,10 +170,9 @@ pub mod boundary {
     };
 
     use crate::{
-        runtime::{extern_clone, extern_drop, extern_eq},
-        value::Value,
+        runtime::{extern_clone, extern_drop, extern_eq, extern_hash},
         value::{
-            EqFn, VTable,
+            EqFn, HashFn, VTable, Value,
             vtable::{CloneFn, DropFn},
         },
     };
@@ -193,6 +194,12 @@ pub mod boundary {
         // This field enforces covariance over the type parameter `T`, since
         // `PhantomData<T>` is covariant over `T`.
         _phantom: PhantomData<T::Transformed>,
+    }
+
+    impl<T: Value> Hash for List<T> {
+        fn hash<H: std::hash::Hasher>(&self, _h: &mut H) {
+            todo!()
+        }
     }
 
     impl<T: Value> Clone for List<T> {
@@ -249,7 +256,7 @@ pub mod boundary {
 
     impl<T: Value> List<T>
     where
-        T::Transformed: PartialEq,
+        T::Transformed: PartialEq + Hash,
     {
         /// Create a new empty [`List`]
         pub fn new() -> Self {
@@ -261,6 +268,7 @@ pub mod boundary {
                 Some(extern_clone::<T::Transformed>);
 
             let eq_fn: EqFn = extern_eq::<T::Transformed>;
+            let hash_fn: HashFn = extern_hash::<T>;
 
             let layout = Layout::new::<T::Transformed>();
             Self {
@@ -270,6 +278,7 @@ pub mod boundary {
                     clone_fn,
                     drop_fn,
                     eq_fn,
+                    hash_fn,
                 )),
                 _phantom: PhantomData,
             }
@@ -407,7 +416,7 @@ pub mod boundary {
 
     impl<T: Value> Default for List<T>
     where
-        T::Transformed: PartialEq,
+        T::Transformed: PartialEq + Hash,
     {
         fn default() -> Self {
             Self::new()
@@ -438,7 +447,7 @@ pub mod boundary {
 
     impl<A: Clone + Value> FromIterator<A> for List<A>
     where
-        A::Transformed: PartialEq,
+        A::Transformed: PartialEq + Hash,
     {
         fn from_iter<T: IntoIterator<Item = A>>(iter: T) -> Self {
             let this = Self::new();
@@ -451,7 +460,7 @@ pub mod boundary {
 
     impl<A: Clone + Value> From<Vec<A>> for List<A>
     where
-        A::Transformed: PartialEq,
+        A::Transformed: PartialEq + Hash,
     {
         fn from(value: Vec<A>) -> Self {
             value.into_iter().collect()
@@ -460,7 +469,7 @@ pub mod boundary {
 
     impl<A: Clone + Value> From<&[A]> for List<A>
     where
-        A::Transformed: PartialEq,
+        A::Transformed: PartialEq + Hash,
     {
         fn from(value: &[A]) -> Self {
             value.iter().cloned().collect()
@@ -469,7 +478,7 @@ pub mod boundary {
 
     impl<A: Clone + Value, const N: usize> From<[A; N]> for List<A>
     where
-        A::Transformed: PartialEq,
+        A::Transformed: PartialEq + Hash,
     {
         fn from(value: [A; N]) -> Self {
             value.iter().cloned().collect()
@@ -478,7 +487,7 @@ pub mod boundary {
 
     impl<A: Clone + Value + std::fmt::Debug> std::fmt::Debug for List<A>
     where
-        A::Transformed: PartialEq,
+        A::Transformed: PartialEq + Hash,
     {
         fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
             struct Wrapper<'a, A: Value>(&'a List<A>);
@@ -486,7 +495,7 @@ pub mod boundary {
             impl<'a, A: Clone + Value + std::fmt::Debug> std::fmt::Debug
                 for Wrapper<'a, A>
             where
-                A::Transformed: PartialEq,
+                A::Transformed: PartialEq + Hash,
             {
                 fn fmt(
                     &self,
@@ -506,7 +515,7 @@ pub mod boundary {
 
     impl<A: Clone + Value> IntoIterator for List<A>
     where
-        A::Transformed: PartialEq,
+        A::Transformed: PartialEq + Hash,
     {
         type Item = A;
 
@@ -527,7 +536,7 @@ pub mod boundary {
 
     impl<A: Value + Clone> Iterator for IntoIter<A>
     where
-        A::Transformed: PartialEq,
+        A::Transformed: PartialEq + Hash,
     {
         type Item = A;
 
@@ -546,6 +555,12 @@ type T = ();
 
 #[derive(Clone)]
 pub(crate) struct ErasedList(Arc<Mutex<RawList>>);
+
+impl Hash for ErasedList {
+    fn hash<H: std::hash::Hasher>(&self, _h: &mut H) {
+        todo!()
+    }
+}
 
 impl PartialEq for ErasedList {
     fn eq(&self, other: &Self) -> bool {
@@ -1489,6 +1504,7 @@ mod tests {
 
     #[test]
     fn zero_sized_refcount() {
+        use std::hash::Hash;
         use std::sync::atomic::Ordering::Relaxed;
 
         static COUNT: AtomicUsize = AtomicUsize::new(1);
@@ -1499,6 +1515,12 @@ mod tests {
             fn clone(&self) -> Self {
                 COUNT.fetch_add(1, Relaxed);
                 Self
+            }
+        }
+
+        impl Hash for Counter {
+            fn hash<H: std::hash::Hasher>(&self, _h: &mut H) {
+                todo!()
             }
         }
 

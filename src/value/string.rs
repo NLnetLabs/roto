@@ -3,11 +3,11 @@ use std::{borrow::Borrow, sync::Arc};
 use crate::value::List;
 
 /// Inner data type containing the string
-#[derive(Clone, Default, PartialEq, Eq)]
+#[derive(Clone, Default, Hash, PartialEq, Eq)]
 struct StringData(Arc<str>);
 
 /// Roto's built-in string type
-#[derive(Clone, Default, PartialEq, Eq)]
+#[derive(Clone, Default, Hash, PartialEq, Eq)]
 #[repr(transparent)]
 pub struct RotoString(StringData);
 
@@ -168,7 +168,7 @@ impl std::fmt::Debug for RotoString {
 }
 
 /// A view into a string indexed by bytes.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, Hash, PartialEq, Eq)]
 #[repr(transparent)]
 pub struct StringBytes(StringData);
 
@@ -199,7 +199,7 @@ impl StringBytes {
 }
 
 /// A view into a string indexed by code points.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, Hash, PartialEq, Eq)]
 #[repr(transparent)]
 pub struct StringChars(StringData);
 
@@ -257,7 +257,7 @@ impl StringChars {
 }
 
 /// A view into a string indexed by lines.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, Hash, PartialEq, Eq)]
 #[repr(transparent)]
 pub struct StringLines(StringData);
 

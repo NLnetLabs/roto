@@ -1,6 +1,7 @@
 mod clones;
 mod drops;
 mod eq;
+mod hash;
 
 use std::collections::{HashMap, VecDeque};
 
@@ -44,6 +45,8 @@ pub struct LowerCtx<'c> {
     pub clones_to_generate: VecDeque<TyRef>,
     /// Eq functions to generate at the end of lowering
     pub eq_to_generate: VecDeque<TyRef>,
+    /// Hash functions to generate at the end of lowering
+    pub hash_to_generate: VecDeque<TyRef>,
 }
 
 struct Lowerer<'c, 'r> {
@@ -97,6 +100,9 @@ impl Lowerer<'_, '_> {
 
         let eq_functions = Self::generate_eqs(ctx);
         all_functions.extend(eq_functions);
+
+        let hash_functions = Self::generate_hashs(ctx);
+        all_functions.extend(hash_functions);
 
         all_functions.append(&mut functions);
 
@@ -478,8 +484,19 @@ impl Lowerer<'_, '_> {
                     to: tmp.clone(),
                     name: format!("::generated::eq_{type_id}").into(),
                 });
-                // We need to make sure that the drop function will be generated.
+                // We need to make sure that the eq function will be generated.
                 self.ctx.eq_to_generate.push_back(ty_ref);
+                tmp.into()
+            };
+
+            let hash_func_addr = {
+                let tmp = self.new_tmp(IrType::Pointer);
+                self.emit(Instruction::FunctionAddress {
+                    to: tmp.clone(),
+                    name: format!("::generated::hash_{type_id}").into(),
+                });
+                // We need to make sure that the hash function will be generated.
+                self.ctx.hash_to_generate.push_back(ty_ref);
                 tmp.into()
             };
 
@@ -520,6 +537,10 @@ impl Lowerer<'_, '_> {
             let offset = builder.add(&Layout::of::<*mut ()>());
             let dst = self.offset(base.clone(), offset as u32).into();
             self.emit_write(dst, eq_func_addr);
+
+            let offset = builder.add(&Layout::of::<*mut ()>());
+            let dst = self.offset(base.clone(), offset as u32).into();
+            self.emit_write(dst, hash_func_addr);
 
             args.push(base.into());
             parameters.push((format!("vtable_{i}").into(), IrType::Pointer));

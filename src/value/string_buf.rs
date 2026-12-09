@@ -1,9 +1,16 @@
+use std::hash::Hash;
 use std::sync::{Arc, Mutex};
 
 use super::RotoString;
 
 #[derive(Clone, Default)]
 pub struct StringBuf(Arc<Mutex<std::string::String>>);
+
+impl Hash for StringBuf {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.0.lock().unwrap().hash(state);
+    }
+}
 
 impl StringBuf {
     pub fn new() -> Self {
