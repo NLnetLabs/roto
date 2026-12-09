@@ -1,0 +1,12 @@
+---
+source: tests/snapshot.rs
+expression: string
+input_file: tests/scripts/type_errors/break_outside_loop.roto
+---
+Error: Type error: `break` outside of a loop
+   ╭─[ tests/scripts/type_errors/break_outside_loop.roto:2:5 ]
+   │
+ 2 │     break;
+   │     ──┬──  
+   │       ╰──── `break` cannot be used outside of a loop
+───╯

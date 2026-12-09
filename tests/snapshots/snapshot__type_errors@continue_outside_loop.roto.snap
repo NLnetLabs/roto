@@ -1,0 +1,12 @@
+---
+source: tests/snapshot.rs
+expression: string
+input_file: tests/scripts/type_errors/continue_outside_loop.roto
+---
+Error: Type error: `continue` outside of a loop
+   ╭─[ tests/scripts/type_errors/continue_outside_loop.roto:2:5 ]
+   │
+ 2 │     continue;
+   │     ────┬───  
+   │         ╰───── `continue` cannot be used outside of a loop
+───╯

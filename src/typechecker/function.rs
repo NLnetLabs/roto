@@ -44,6 +44,7 @@ impl TypeChecker {
         let ctx = Context {
             expected_type: return_type.clone(),
             function_return_type: Some(return_type.clone()),
+            in_loop: false,
             item: ResolvedName {
                 scope: outer_scope,
                 ident: **ident,
@@ -90,6 +91,7 @@ impl TypeChecker {
         let ctx = Context {
             expected_type: ret.clone(),
             function_return_type: Some(ret),
+            in_loop: false,
             item: ResolvedName {
                 scope: outer_scope,
                 ident: **ident,
@@ -121,6 +123,7 @@ impl TypeChecker {
         let ctx = Context {
             expected_type: ty,
             function_return_type: None,
+            in_loop: false,
             item: ResolvedName {
                 scope: outer_scope,
                 ident: **ident,
@@ -171,6 +174,7 @@ impl TypeChecker {
         let ctx = Context {
             expected_type: ret.clone(),
             function_return_type: Some(ret),
+            in_loop: false,
             item: ResolvedName {
                 scope: outer_scope,
                 ident: *name,

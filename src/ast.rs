@@ -149,6 +149,12 @@ pub enum Expr {
     /// Optionally takes an expression for the value being returned.
     Return(ReturnKind, Option<Box<Meta<Expr>>>),
 
+    /// The continue expression.
+    Continue,
+
+    /// The break expression.
+    Break,
+
     /// A literal expression
     Literal(Meta<Literal>),
 

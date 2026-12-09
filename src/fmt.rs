@@ -775,6 +775,8 @@ impl<'a, 's> State<'a, 's> {
     fn expr_precedence(&mut self, expr: &Meta<ast::Expr>) -> Precedence {
         match &**expr {
             ast::Expr::Return(_, _) => Precedence::Unit,
+            ast::Expr::Continue => Precedence::Unit,
+            ast::Expr::Break => Precedence::Unit,
             ast::Expr::Literal(_) => Precedence::Unit,
             ast::Expr::Block(_) => Precedence::Unit,
             ast::Expr::Match(_) => Precedence::Unit,
@@ -836,6 +838,12 @@ impl<'a, 's> State<'a, 's> {
                     self.push(Node::Ascii(" "));
                     self.expr(expr);
                 }
+            }
+            ast::Expr::Break => {
+                self.push(Node::Ascii("break"));
+            }
+            ast::Expr::Continue => {
+                self.push(Node::Ascii("continue"));
             }
             ast::Expr::Literal(x) => {
                 self.literal(x);

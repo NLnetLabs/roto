@@ -512,7 +512,9 @@ impl<'s> Lexer<'s> {
 
         let kw = match ident {
             "accept" => Keyword::Accept,
+            "break" => Keyword::Break,
             "const" => Keyword::Const,
+            "continue" => Keyword::Continue,
             "dep" => Keyword::Dep,
             "else" => Keyword::Else,
             "enum" => Keyword::Enum,
