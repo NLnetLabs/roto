@@ -530,19 +530,20 @@ impl TypeChecker {
                 }
             }
             While(c, b) => {
-                let mut diverges =
+                let diverges =
                     self.expr(scope, &ctx.with_type(Type::bool()), c)?;
 
                 let idx = self.while_counter;
                 self.while_counter += 1;
 
+                self.unify(&ctx.expected_type, &Type::unit(), id, None)?;
                 let body_scope = self
                     .type_info
                     .scope_graph
                     .wrap(scope, ScopeType::WhileBody(idx));
 
-                diverges |= self.block(body_scope, ctx, b)?;
-                self.unify(&ctx.expected_type, &Type::unit(), id, None)?;
+                let _ = self.block(body_scope, ctx, b)?;
+                self.type_info.diverges.insert(id, diverges);
 
                 Ok(diverges)
             }
@@ -550,11 +551,13 @@ impl TypeChecker {
                 let element_ty = self.fresh_var();
                 let list_ty = Type::list(&element_ty);
 
-                let mut diverges =
+                let diverges =
                     self.expr(scope, &ctx.with_type(list_ty), e)?;
 
                 let idx = self.for_counter;
                 self.for_counter += 1;
+
+                self.unify(&ctx.expected_type, &Type::unit(), id, None)?;
 
                 let body_scope = self
                     .type_info
@@ -563,8 +566,8 @@ impl TypeChecker {
 
                 self.insert_var(body_scope, name.clone(), element_ty)?;
 
-                diverges |= self.block(body_scope, ctx, b)?;
-                self.unify(&ctx.expected_type, &Type::unit(), id, None)?;
+                let _ = self.block(body_scope, ctx, b)?;
+                self.type_info.diverges.insert(id, diverges);
 
                 Ok(diverges)
             }

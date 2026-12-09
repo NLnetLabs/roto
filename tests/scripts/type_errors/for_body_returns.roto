@@ -1,0 +1,5 @@
+fn f(xs: List[i32]) -> i32 {
+    for x in xs {
+        return x
+    };
+}

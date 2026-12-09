@@ -828,6 +828,94 @@ fn unreachable_expression() {
 }
 
 #[test]
+fn while_body_return_does_not_make_loop_diverge() {
+    let s = src!(
+        "
+        fn f(c: bool) -> i32 {
+            while c {
+                return 1
+            };
+        }
+    "
+    );
+    typecheck(s).unwrap_err();
+}
+
+#[test]
+fn for_body_return_does_not_make_loop_diverge() {
+    let s = src!(
+        "
+        fn f(xs: List[i32]) -> i32 {
+            for x in xs {
+                return x
+            };
+        }
+    "
+    );
+    typecheck(s).unwrap_err();
+}
+
+#[test]
+fn while_body_diverging_if_else_does_not_make_loop_diverge() {
+    let s = src!(
+        "
+        fn f(c: bool, d: bool) -> i32 {
+            while c {
+                if d { return 1 } else { return 2 }
+            };
+        }
+    "
+    );
+    typecheck(s).unwrap_err();
+}
+
+#[test]
+fn value_after_loop_with_returning_body() {
+    let s = src!(
+        "
+        fn f(c: bool) -> i32 {
+            while c {
+                return 1
+            }
+            2
+        }
+
+        fn g(xs: List[i32]) -> i32 {
+            for x in xs {
+                return x
+            }
+            2
+        }
+    "
+    );
+    typecheck(s).unwrap();
+}
+
+#[test]
+fn while_condition_return_makes_loop_diverge() {
+    let s = src!(
+        "
+        fn f() -> i32 {
+            while (return 1) {};
+        }
+    "
+    );
+    typecheck(s).unwrap();
+}
+
+#[test]
+fn for_list_return_makes_loop_diverge() {
+    let s = src!(
+        "
+        fn f() -> i32 {
+            for x in (return 1) {};
+        }
+    "
+    );
+    typecheck(s).unwrap();
+}
+
+#[test]
 fn runtime_function() {
     let rt = Runtime::from_lib(library! {
         fn pow(x: u32, y: u32) -> u32 {

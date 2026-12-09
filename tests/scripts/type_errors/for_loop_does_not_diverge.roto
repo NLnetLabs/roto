@@ -1,0 +1,7 @@
+fn g(xs: List[i32]) -> i32 {
+    for x in xs {
+        if false {
+            return 4;
+        }
+    }
+}
