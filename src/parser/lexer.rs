@@ -11,17 +11,23 @@ use crate::{
     parser::{Extras, meta::Span},
 };
 
+/// Roto's lexer, turning a string into tokens.
 pub struct Lexer<'a> {
+    /// The remaining input.
     pub input: &'a str,
     original_length: usize,
     peeked: VecDeque<(Result<Token<'a>, ()>, Range<usize>)>,
     file: usize,
+    /// Extra information collected by the lexer.
     pub extras: Extras,
+    /// Records whether we've seen something that looks like a keyword in
+    /// another language.
     pub almost_keyword:
         Option<(Identifier, Range<usize>, Option<&'static str>)>,
 }
 
 impl<'a> Lexer<'a> {
+    /// Get the next token.
     pub fn next(&mut self) -> Option<(Result<Token<'a>, ()>, Range<usize>)> {
         if let Some(t) = self.peeked.pop_front() {
             return Some(t);
@@ -29,6 +35,7 @@ impl<'a> Lexer<'a> {
         self.next_inner()
     }
 
+    /// Peek the next token.
     pub fn peek(&mut self) -> Option<&(Result<Token<'a>, ()>, Range<usize>)> {
         if self.peeked.is_empty()
             && let Some(t) = self.next_inner()
@@ -38,6 +45,7 @@ impl<'a> Lexer<'a> {
         self.peeked.front()
     }
 
+    /// Peek multiple tokens at the same time.
     pub fn peek_many<const N: usize>(&mut self) -> Option<[&Token<'a>; N]> {
         for _ in 0..N - self.peeked.len() {
             let t = self.next_inner()?;
@@ -77,6 +85,7 @@ impl<'a> Lexer<'a> {
 }
 
 impl<'s> Lexer<'s> {
+    /// Create a new lexer.
     pub fn new(file: usize, input: &'s str) -> Self {
         Self {
             input,
@@ -126,6 +135,7 @@ impl<'s> Lexer<'s> {
         ControlFlow::Continue(())
     }
 
+    /// Get the UNIX shebang at the start of a file.
     pub fn get_shebang(&mut self) -> Option<String> {
         let mut tail = self.input;
         if tail.eat_str("#!")
@@ -369,6 +379,7 @@ impl<'s> Lexer<'s> {
         ControlFlow::Break((Token::FStringStart, span))
     }
 
+    /// Get a part of an f-string.
     pub fn f_string_part(
         &mut self,
     ) -> Option<(FStringToken<'s>, Range<usize>)> {
