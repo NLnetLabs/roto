@@ -46,6 +46,10 @@ impl Type {
         Type::named("u64", Vec::new())
     }
 
+    pub fn f32() -> Type {
+        Type::named("f32", Vec::new())
+    }
+
     pub fn f64() -> Type {
         Type::named("f64", Vec::new())
     }

@@ -7,6 +7,7 @@ use rustyline::{
 };
 
 use indexmap::{IndexMap, IndexSet};
+use std::ops::ControlFlow;
 
 use crate::{
     RotoError, RotoReport, Runtime,
@@ -30,6 +31,8 @@ use crate::{
     value::{RotoString, Value},
 };
 
+mod builtin;
+mod command;
 mod wrap;
 
 #[derive(Completer, Helper, Highlighter, Hinter)]
@@ -62,7 +65,7 @@ enum ReplInput {
     /// `import <path>`
     Import(Vec<String>),
     /// `let`, `const`. The wrapper is built from the parsed line.
-    Let(Identifier),
+    Let(Keyword, Identifier),
     /// An expression. The wrapper is built from the parsed line.
     Expr,
 }
@@ -83,7 +86,7 @@ fn classify_input(line: &str) -> Result<ReplInput, RotoReport> {
             let Stmt::Let(ident, _, _) = stmt.node else {
                 ice!("broken let statement parsing")
             };
-            Ok(ReplInput::Let(ident.node))
+            Ok(ReplInput::Let(Keyword::Let, ident.node))
         }
         ReplStmt::Expr(_) => Ok(ReplInput::Expr),
     }
@@ -136,7 +139,7 @@ fn classify_declaration(
             )
         }
         // A constant is stored like a `let`; the wrapper turns it into one
-        Declaration::Const(c) => ReplInput::Let(c.ident.node),
+        Declaration::Const(c) => ReplInput::Let(Keyword::Const, c.ident.node),
         Declaration::Test(_) => {
             return Err(custom_report(
                 "tests cannot be declared in the REPL",
@@ -210,11 +213,31 @@ enum ItemKind {
     Fn,
     /// `record` and `enum`
     Type,
-    /// A `let`: `src` is `const x: T = ();` and the value is in a cell. The
-    /// placeholder initializer is replaced by a call to the cell helper
-    /// after parsing (see [`wrap::patch_cells`]). `shape` is the type the
-    /// value was stored with, in `shapes`.
-    Value { shape: TyRef },
+    /// A `let` or a `const`: `src` is `const x: T = ();` and the value is
+    /// in a cell. The placeholder initializer is replaced by a call to the
+    /// cell helper after parsing (see [`wrap::patch_cells`]). `shape` is the
+    /// type the value was stored with, in `shapes`, and `keyword` the one
+    /// it was defined with.
+    Value { shape: TyRef, keyword: Keyword },
+}
+
+/// The keyword that a value was defined with
+///
+/// Both are stored the same way, as a constant with a cell; the keyword is
+/// kept only for `:list` to show it.
+#[derive(Clone, Copy, Debug)]
+enum Keyword {
+    Let,
+    Const,
+}
+
+impl std::fmt::Display for Keyword {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Keyword::Let => "let",
+            Keyword::Const => "const",
+        })
+    }
 }
 
 impl<'r> Session<'r> {
@@ -313,6 +336,7 @@ impl<'r> Session<'r> {
     /// initializer and its side effects run exactly once.
     fn add_let(
         &mut self,
+        keyword: Keyword,
         name: Identifier,
         line: &str,
     ) -> Result<Option<String>, RotoReport> {
@@ -396,7 +420,7 @@ impl<'r> Session<'r> {
             name,
             Item {
                 src,
-                kind: ItemKind::Value { shape },
+                kind: ItemKind::Value { shape, keyword },
             },
         );
         Ok(Some(format!("{name} : {ty_text}")))
@@ -433,7 +457,7 @@ impl<'r> Session<'r> {
     fn value_shape(&self, name: Identifier) -> TyRef {
         match self.items.get(&name) {
             Some(Item {
-                kind: ItemKind::Value { shape },
+                kind: ItemKind::Value { shape, .. },
                 ..
             }) => *shape,
             _ => ice!("a constant in the session is a value"),
@@ -463,6 +487,47 @@ impl<'r> Session<'r> {
             return Err(changed_value_report("import this", value));
         }
         self.imports.extend(new);
+        Ok(None)
+    }
+
+    /// Remove the declaration or value `name`, with the value's cell
+    ///
+    /// The rest of the session must type check without it, so a name that
+    /// is still in use stays. So does one whose removal changes the type of
+    /// a value: a session type hides an import of the same name, which
+    /// would take its place in the value's type text.
+    fn forget(
+        &mut self,
+        name: Identifier,
+    ) -> Result<Option<String>, RotoReport> {
+        if !self.items.contains_key(&name) {
+            return Err(custom_report(format!(
+                "`{name}` is not in the session; see `:list`"
+            )));
+        }
+        // The type errors point at the uses, in the session text
+        let mut checked = self.check(self.source(None, Some(name))).map_err(
+            |mut report| {
+                report.errors.insert(
+                    0,
+                    RotoError::Custom(format!(
+                        "cannot forget `{name}`: the session still uses it\n"
+                    )),
+                );
+                report
+            },
+        )?;
+        if let Some(value) = self.changed_value(&mut checked, None) {
+            return Err(changed_value_report(
+                &format!("forget `{name}`"),
+                value,
+            ));
+        }
+
+        self.items.shift_remove(&name);
+        // Nothing refers to the cell any more, because every compilation
+        // starts afresh. Its value is dropped here.
+        self.cells.remove(&cell_key(name));
         Ok(None)
     }
 
@@ -561,6 +626,49 @@ impl<'r> Session<'r> {
             None => Ok(text),
         }
     }
+
+    /// Format the session as Roto lines: imports, then declarations and
+    /// values in input order; `None` if it is empty
+    fn list(&mut self) -> Result<Option<String>, RotoReport> {
+        let mut lines: Vec<String> = self.imports.iter().cloned().collect();
+        let names: Vec<Identifier> = self.items.keys().copied().collect();
+        for name in names {
+            let line = match self.items[&name].kind {
+                ItemKind::Value { keyword, .. } => {
+                    self.value_line(keyword, name)?
+                }
+                ItemKind::Fn | ItemKind::Type => {
+                    self.items[&name].src.clone()
+                }
+            };
+            lines.push(line);
+        }
+        Ok((!lines.is_empty()).then(|| lines.join("\n")))
+    }
+
+    /// Format the value `name` as its declaration, `let name: T = value`,
+    /// without `= value` if it can't be converted to a string
+    fn value_line(
+        &mut self,
+        keyword: Keyword,
+        name: Identifier,
+    ) -> Result<String, RotoReport> {
+        let mut p = self.probe(name.as_str())?;
+        let ty_text =
+            p.ty.display(p.checked.main_scope, &p.checked.type_info)
+                .to_string();
+        if !has_to_string(&mut p.checked.type_info, &p.ty) {
+            return Ok(format!("{keyword} {name}: {ty_text}"));
+        }
+        // A name can't diverge or `return`, so `eval` prints it
+        let text = self
+            .eval(name.as_str())?
+            .unwrap_or_else(|| ice!("`{name}` printed nothing"));
+        Ok(format!(
+            "{keyword} {name}: {ty_text} = {};",
+            literal(&p.ty, text)
+        ))
+    }
 }
 
 impl Drop for Session<'_> {
@@ -595,6 +703,25 @@ fn has_to_string(type_info: &mut TypeInfo, ty: &Type) -> bool {
             .map(|d| &d.kind),
         Some(DeclarationKind::Method(Some(_)))
     )
+}
+
+/// Format `text`, a value of type `ty`, as a Roto literal of that type
+fn literal(ty: &Type, text: String) -> String {
+    if *ty == Type::string() {
+        format!("{text:?}")
+    } else if *ty == Type::char() {
+        let mut chars = text.chars();
+        match (chars.next(), chars.next()) {
+            (Some(c), None) => format!("{c:?}"),
+            _ => text,
+        }
+    } else if (*ty == Type::f64() || *ty == Type::f32())
+        && text.bytes().all(|b| b.is_ascii_digit() || b == b'-')
+    {
+        format!("{text}.0")
+    } else {
+        text
+    }
 }
 
 /// Run the generated function `name`
@@ -693,24 +820,45 @@ fn repl_runtime(rt: &Runtime<NoCtx>) -> Runtime<NoCtx> {
     rt
 }
 
-/// Handle one line. Returns what it has to show, for the caller to print.
+/// Handle one line, a command or Roto input. Returns `Continue` with what it
+/// has to show, for the caller to print, or `Break` to leave the REPL.
 fn handle_line(
-    session: &mut Session<'_>,
+    ctx: &mut command::CommandCtx<'_, '_>,
     line: &str,
-) -> Result<Option<String>, RotoReport> {
+) -> Result<ControlFlow<(), Option<String>>, RotoReport> {
+    if let Some(cl) = command::split(line) {
+        let commands = ctx.commands;
+        return commands.dispatch(ctx, cl);
+    }
+    let session = &mut *ctx.session;
     match classify_input(line)? {
         ReplInput::Decl(kind, name, src) => {
             session.add_decl(kind, name, &src)
         }
         ReplInput::Import(imports) => session.add_import(imports),
-        ReplInput::Let(name) => session.add_let(name, line),
+        ReplInput::Let(keyword, name) => session.add_let(keyword, name, line),
         ReplInput::Expr => session.eval(line),
     }
+    .map(ControlFlow::Continue)
+}
+
+/// Return version string for startup banner and `:version` builtin
+fn version() -> &'static str {
+    concat!(
+        "Roto, ",
+        env!("CARGO_PKG_VERSION"),
+        ": https://roto.docs.nlnetlabs.nl"
+    )
 }
 
 pub(crate) fn repl(rt: &Runtime<NoCtx>) -> Result<(), RotoReport> {
     let rt = repl_runtime(rt);
     let mut session = Session::new(&rt);
+    let commands = builtin::builtin();
+    let mut ctx = command::CommandCtx {
+        session: &mut session,
+        commands: &commands,
+    };
     let mut rl = Editor::<ReplHelper, DefaultHistory>::new().unwrap();
     rl.set_helper(Some(ReplHelper));
     rl.bind_sequence(
@@ -718,6 +866,7 @@ pub(crate) fn repl(rt: &Runtime<NoCtx>) -> Result<(), RotoReport> {
         EventHandler::Simple(Cmd::Newline),
     );
 
+    println!("{}", version());
     loop {
         let readline = rl.readline("roto> ");
         match readline {
@@ -726,9 +875,12 @@ pub(crate) fn repl(rt: &Runtime<NoCtx>) -> Result<(), RotoReport> {
                     continue;
                 }
                 let _ = rl.add_history_entry(line.as_str());
-                match handle_line(&mut session, &line) {
-                    Ok(Some(text)) => println!("{text}"),
-                    Ok(None) => {}
+                match handle_line(&mut ctx, &line) {
+                    Ok(ControlFlow::Continue(Some(text))) => {
+                        println!("{text}")
+                    }
+                    Ok(ControlFlow::Continue(None)) => {}
+                    Ok(ControlFlow::Break(())) => break,
                     Err(e) => eprintln!("{e}"),
                 }
             }
