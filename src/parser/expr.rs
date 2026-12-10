@@ -522,6 +522,16 @@ impl Parser<'_, '_> {
             }
         }
 
+        if self.peek_is(Token::Keyword(Keyword::Break)) {
+            let (_, span) = self.next()?;
+            return Ok(self.spans.add(span, Expr::Break));
+        }
+
+        if self.peek_is(Token::Keyword(Keyword::Continue)) {
+            let (_, span) = self.next()?;
+            return Ok(self.spans.add(span, Expr::Continue));
+        }
+
         if let Some(Token::Keyword(
             Keyword::Accept | Keyword::Reject | Keyword::Return,
         )) = self.peek()

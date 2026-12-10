@@ -35,6 +35,11 @@ pub struct Context {
 
     /// The name of the item we are currently in
     pub item: ResolvedName,
+
+    /// Whether we are currently in a loop
+    ///
+    /// This allows `break` and `continue`.
+    pub in_loop: bool,
 }
 
 impl Context {
@@ -181,6 +186,18 @@ impl TypeChecker {
             .insert(id, ctx.expected_type.clone());
 
         match &expr.node {
+            Continue => {
+                if !ctx.in_loop {
+                    return Err(self.error_continue_outside_loop(expr));
+                }
+                Ok(true)
+            }
+            Break => {
+                if !ctx.in_loop {
+                    return Err(self.error_break_outside_loop(expr));
+                }
+                Ok(true)
+            }
             Return(kind, e) => {
                 let Some(ret) = &ctx.function_return_type else {
                     return Err(
@@ -542,7 +559,9 @@ impl TypeChecker {
                     .scope_graph
                     .wrap(scope, ScopeType::WhileBody(idx));
 
-                let _ = self.block(body_scope, ctx, b)?;
+                let mut body_ctx = ctx.with_type(Type::unit());
+                body_ctx.in_loop = true;
+                let _ = self.block(body_scope, &body_ctx, b)?;
                 self.type_info.diverges.insert(id, diverges);
 
                 Ok(diverges)
@@ -566,7 +585,9 @@ impl TypeChecker {
 
                 self.insert_var(body_scope, name.clone(), element_ty)?;
 
-                let _ = self.block(body_scope, ctx, b)?;
+                let mut body_ctx = ctx.with_type(Type::unit());
+                body_ctx.in_loop = true;
+                let _ = self.block(body_scope, &body_ctx, b)?;
                 self.type_info.diverges.insert(id, diverges);
 
                 Ok(diverges)

@@ -81,7 +81,9 @@ pub enum FStringToken<'s> {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Keyword {
     Accept,
+    Break,
     Const,
+    Continue,
     Dep,
     Else,
     Enum,
@@ -183,7 +185,9 @@ impl Keyword {
     fn as_str(&self) -> &'static str {
         match self {
             Keyword::Accept => "accept",
+            Keyword::Break => "break",
             Keyword::Const => "const",
+            Keyword::Continue => "continue",
             Keyword::Dep => "dep",
             Keyword::Else => "else",
             Keyword::Enum => "enum",

@@ -1,6 +1,6 @@
 //! Type errors
 
-use std::fmt::Display;
+use std::{fmt::Display, vec};
 
 use crate::{
     ast::{Expr, Identifier, Path},
@@ -372,6 +372,33 @@ impl TypeChecker {
             description: "mismatched types".into(),
             location: span,
             labels,
+            notes: Vec::new(),
+        }
+    }
+
+    pub fn error_continue_outside_loop(
+        &self,
+        expr: &Meta<Expr>,
+    ) -> TypeError {
+        TypeError {
+            description: "`continue` outside of a loop".into(),
+            location: expr.id,
+            labels: vec![Label::error(
+                "`continue` cannot be used outside of a loop",
+                expr.id,
+            )],
+            notes: Vec::new(),
+        }
+    }
+
+    pub fn error_break_outside_loop(&self, expr: &Meta<Expr>) -> TypeError {
+        TypeError {
+            description: "`break` outside of a loop".into(),
+            location: expr.id,
+            labels: vec![Label::error(
+                "`break` cannot be used outside of a loop",
+                expr.id,
+            )],
             notes: Vec::new(),
         }
     }

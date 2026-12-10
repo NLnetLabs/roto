@@ -36,6 +36,7 @@ pub struct Lowerer<'r> {
     runtime: &'r Rt,
     type_info: &'r mut TypeInfo,
     label_store: &'r mut LabelStore,
+    loop_labels: Vec<LoopContext>,
     return_type: TyRef,
 
     /// All the stack slots that are allocated in each scope
@@ -46,6 +47,12 @@ pub struct Lowerer<'r> {
     /// and then pop that element.
     stack_slots: Vec<Vec<(Var, TyRef)>>,
     vars: Vec<(Var, TyRef)>,
+}
+
+struct LoopContext {
+    stack: usize,
+    break_lbl: LabelRef,
+    continue_lbl: LabelRef,
 }
 
 pub fn lower_to_mir(
@@ -95,6 +102,7 @@ impl<'r> Lowerer<'r> {
             main_scope,
             return_type,
             function_scope,
+            loop_labels: Vec::new(),
             blocks: Vec::new(),
             stack_slots: Vec::new(),
             vars: Vec::new(),
@@ -480,6 +488,8 @@ impl<'r> Lowerer<'r> {
             ast::Expr::Return(return_kind, expr) => {
                 self.r#return(return_kind, expr)
             }
+            ast::Expr::Break => self.r#break(),
+            ast::Expr::Continue => self.r#continue(),
             ast::Expr::Parentheses(inner) => self.expr(inner),
             ast::Expr::Literal(literal) => self.literal(literal),
             ast::Expr::Block(block) => self.block_expr(block),
@@ -508,6 +518,36 @@ impl<'r> Lowerer<'r> {
             ast::Expr::QuestionMark(expr) => self.question_mark(expr),
             ast::Expr::FString(parts) => self.f_string(parts),
         }
+    }
+
+    fn r#continue(&mut self) -> Value {
+        let Some(ctx) = self.loop_labels.last() else {
+            ice!(
+                "TypeChecker should enforce that `continue` and `break` are used in a loop"
+            );
+        };
+        let lbl = ctx.continue_lbl;
+        for slot in self.stack_slots[ctx.stack..].to_vec().into_iter().rev() {
+            for (var, ty) in slot.into_iter().rev() {
+                self.emit_drop(Place::new(var, ty.clone()), ty);
+            }
+        }
+        self.emit_jump(lbl);
+        Value::Const(ast::Literal::Unit, TyRef::UNIT)
+    }
+
+    fn r#break(&mut self) -> Value {
+        let Some(ctx) = self.loop_labels.last() else {
+            ice!("TypeChecker should enforce that `break` is used in a loop");
+        };
+        let lbl = ctx.break_lbl;
+        for slot in self.stack_slots[ctx.stack..].to_vec().into_iter().rev() {
+            for (var, ty) in slot.into_iter().rev() {
+                self.emit_drop(Place::new(var, ty.clone()), ty);
+            }
+        }
+        self.emit_jump(lbl);
+        Value::Const(ast::Literal::Unit, TyRef::UNIT)
     }
 
     fn r#return(
@@ -1359,12 +1399,19 @@ impl<'r> Lowerer<'r> {
 
         self.emit_switch(examinee, vec![(1, lbl_body)], Some(lbl_cont));
 
+        self.loop_labels.push(LoopContext {
+            stack: self.stack_slots.len(),
+            break_lbl: lbl_cont,
+            continue_lbl: lbl_condition,
+        });
+
         self.new_block(lbl_body);
         let val = self.block(block);
         let _ = self.assign_to_var(val, TyRef::UNIT);
         self.emit_jump(lbl_condition);
 
         self.new_block(lbl_cont);
+        self.loop_labels.pop();
         Value::Const(Literal::Unit, TyRef::UNIT)
     }
 
@@ -1495,6 +1542,12 @@ impl<'r> Lowerer<'r> {
             );
         }
 
+        self.loop_labels.push(LoopContext {
+            stack: self.stack_slots.len(),
+            break_lbl: lbl_cont,
+            continue_lbl: lbl_increment,
+        });
+
         self.new_block(lbl_body);
         self.stack_slots.push(Vec::new());
         let resolved_name = self.type_info.resolved_name(name);
@@ -1532,6 +1585,9 @@ impl<'r> Lowerer<'r> {
         self.emit_jump(lbl_increment);
 
         self.new_block(lbl_cont);
+
+        self.loop_labels.pop();
+
         Value::Const(Literal::Unit, TyRef::UNIT)
     }
 

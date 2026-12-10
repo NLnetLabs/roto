@@ -5365,6 +5365,161 @@ fn empty_for_loop() {
 }
 
 #[test]
+fn continue_while_loop() {
+    let s = src!(
+        r#"
+        fn main() -> u64 {
+            let tot = 0;
+            let x = 0;
+            while x < 10 {
+                if x % 2 == 0 {
+                    x += 1;
+                    continue;
+                }
+                tot += x;
+                x += 1;
+            }
+            tot
+        }
+    "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> u64>("main").unwrap();
+
+    let res = f.call();
+
+    assert_eq!(res, 1 + 3 + 5 + 7 + 9);
+}
+
+#[test]
+fn continue_for_loop() {
+    let s = src!(
+        r#"
+        fn main() -> u64 {
+            let tot = 0;
+            for x in [1, 2, 3, 4, 5, 6, 7, 8, 9] {
+                if x % 2 == 0 {
+                    continue;
+                }
+                tot += x;
+            }
+            tot
+        }
+    "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> u64>("main").unwrap();
+
+    let res = f.call();
+
+    assert_eq!(res, 1 + 3 + 5 + 7 + 9);
+}
+
+#[test]
+fn break_while_loop() {
+    let s = src!(
+        r#"
+        fn main() -> u64 {
+            let tot = 0;
+            let x = 0;
+            while true {
+                if x > 7 {
+                    break;
+                }
+                tot += x;
+                x += 1;
+            }
+            tot
+        }
+    "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> u64>("main").unwrap();
+
+    let res = f.call();
+
+    assert_eq!(res, 1 + 2 + 3 + 4 + 5 + 6 + 7);
+}
+
+#[test]
+fn break_for_loop() {
+    let s = src!(
+        r#"
+        fn main() -> u64 {
+            let tot = 0;
+            for x in [1, 2, 3, 4, 5, 6, 7, 8, 9] {
+                if x > 7 {
+                    break;
+                }
+                tot += x;
+            }
+            tot
+        }
+    "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> u64>("main").unwrap();
+
+    let res = f.call();
+
+    assert_eq!(res, 1 + 2 + 3 + 4 + 5 + 6 + 7);
+}
+
+#[test]
+fn continue_for_loop_string() {
+    let s = src!(
+        r#"
+        fn main() -> String {
+            let tot = "";
+            for x in ["foo", "bar", "fool", "bool", "foot"] {
+                if !x.starts_with("foo") {
+                    continue;
+                }
+                tot += x;
+            }
+            tot
+        }
+    "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> RotoString>("main").unwrap();
+
+    let res = f.call();
+
+    assert_eq!(res, "foofoolfoot".into());
+}
+
+#[test]
+fn break_for_loop_string() {
+    let s = src!(
+        r#"
+        fn main() -> String {
+            let tot = "";
+            for x in ["foo", "bar", "fool", "bool", "foot"] {
+                if x == "bool" {
+                    break;
+                }
+                tot += x;
+            }
+            tot
+        }
+    "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> RotoString>("main").unwrap();
+
+    let res = f.call();
+
+    assert_eq!(res, "foobarfool".into());
+}
+
+#[test]
 fn cartesian_for_loop() {
     let s = src!(
         r#"
