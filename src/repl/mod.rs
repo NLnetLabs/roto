@@ -33,6 +33,7 @@ use crate::{
 
 mod builtin;
 mod command;
+mod highlight;
 mod wrap;
 
 /// REPL input classification
@@ -864,7 +865,7 @@ struct RotoHighlighter;
 
 impl Highlighter for RotoHighlighter {
     fn highlight(&mut self, buffer: &str) -> rotoline::highlight::StyledStr {
-        crate::highlight::highlight(buffer)
+        highlight::highlight(buffer)
     }
 }
 
