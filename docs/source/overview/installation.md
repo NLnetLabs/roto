@@ -23,7 +23,7 @@ Here is a list of known third party extensions for adding Roto highlighting to o
 - [Zed](https://zed.dev/extensions/roto)
 
 A tree-sitter grammar for Roto is available in the
-[tree-sitter-roto repository](https://github.com/NLnetLabs/tree-sitter-roto). If
+[tree-sitter-roto repository](https://codeberg.org/NLnetLabs/tree-sitter-roto). If
 your editor supports tree-sitter you can install it from that repository.
 
 Here is the relevant documentation on adding a new language for a few common editors:

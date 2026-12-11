@@ -793,7 +793,7 @@ This release features a new documentation website available at
 to start learning. It is a work in progress, so please give us feedback!
 
 We have also made a tree-sitter grammar for Roto, that is now good enough to
-try out: <https://github.com/NLnetLabs/tree-sitter-roto>.
+try out: <https://codeberg.org/NLnetLabs/tree-sitter-roto>.
 
 ### Language
 
