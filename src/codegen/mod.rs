@@ -1031,7 +1031,14 @@ impl<'c> FuncGen<'c> {
                 return_ptr,
             } => {
                 let func = func.as_str();
-                let func_id = self.module.functions[func].id;
+                let func_id = self
+                    .module
+                    .functions
+                    .get(func)
+                    .unwrap_or_else(|| {
+                        ice!("couldn't find function `{func}`")
+                    })
+                    .id;
                 let func_ref = self
                     .module
                     .inner

@@ -84,6 +84,15 @@ u64 <u64/index>
 :::
 
 ## Functions
+````{roto:function} hash(v: T) -> u64
+Hash the value and return the result.
+
+This is not in the prelude, so you have to access it via `std.hash`.
+The result is **not** guaranteed to be identical to the same value
+hashed in Rust, even though in many cases it will appear to be the
+same.
+````
+
 ````{roto:function} print(s: String)
 Print a string to stdout
 ````

@@ -10,7 +10,7 @@
 use std::{
     any::{TypeId, type_name},
     collections::HashMap,
-    hash::{Hash, Hasher},
+    hash::{DefaultHasher, Hash, Hasher},
     net::IpAddr,
     sync::{LazyLock, Mutex},
 };
@@ -191,7 +191,7 @@ pub trait Value: Sized + 'static {
     }
 
     /// Hash this value
-    fn hash<H: Hasher>(this: &Self::Transformed, hasher: &mut H);
+    fn hash(this: &Self::Transformed, hasher: &mut DefaultHasher);
 }
 
 #[cfg(test)]
@@ -262,7 +262,7 @@ where
         TypeRegistry::store::<Self>(desc)
     }
 
-    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+    fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         match this {
             Verdict::Accept(x) => {
                 Hash::hash(&1u8, h);
@@ -308,7 +308,7 @@ where
         TypeRegistry::store::<Self>(desc)
     }
 
-    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+    fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         match this {
             RotoResult::Ok(x) => {
                 Hash::hash(&1u8, h);
@@ -349,7 +349,7 @@ impl<T: Value> Value for Option<T> {
         TypeRegistry::store::<Self>(desc)
     }
 
-    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+    fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         match this {
             RotoOption::Some(x) => {
                 Hash::hash(&1u8, h);
@@ -408,7 +408,7 @@ impl<T: 'static + Clone + PartialEq + Hash + Send + Sync> Value for Val<T> {
         std::any::type_name::<T>()
     }
 
-    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+    fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         Hash::hash(this, h)
     }
 }
@@ -431,7 +431,7 @@ impl Value for IpAddr {
         TypeRegistry::store::<Self>(TypeDescription::Leaf)
     }
 
-    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+    fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         Hash::hash(this, h)
     }
 }
@@ -454,7 +454,7 @@ impl Value for Prefix {
         TypeRegistry::store::<Self>(TypeDescription::Leaf)
     }
 
-    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+    fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         Hash::hash(this, h)
     }
 }
@@ -477,7 +477,7 @@ impl Value for RotoString {
         TypeRegistry::store::<Self>(TypeDescription::Leaf)
     }
 
-    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+    fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         Hash::hash(this, h)
     }
 }
@@ -500,7 +500,7 @@ impl Value for StringBytes {
         TypeRegistry::store::<Self>(TypeDescription::Leaf)
     }
 
-    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+    fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         Hash::hash(this, h)
     }
 }
@@ -523,7 +523,7 @@ impl Value for StringChars {
         TypeRegistry::store::<Self>(TypeDescription::Leaf)
     }
 
-    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+    fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         Hash::hash(this, h)
     }
 }
@@ -546,7 +546,7 @@ impl Value for StringLines {
         TypeRegistry::store::<Self>(TypeDescription::Leaf)
     }
 
-    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+    fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         Hash::hash(this, h)
     }
 }
@@ -568,8 +568,8 @@ impl Value for ErasedList {
         TypeRegistry::store::<Self>(TypeDescription::Leaf)
     }
 
-    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
-        Hash::hash(this, h)
+    fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
+        ErasedList::hash_impl(this, h)
     }
 }
 
@@ -594,8 +594,8 @@ impl<T: Value> Value for List<T> {
         TypeRegistry::store::<Self>(desc)
     }
 
-    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
-        Hash::hash(this, h)
+    fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
+        this.hash_impl(h);
     }
 }
 
@@ -618,7 +618,7 @@ impl Value for VTable {
         TypeRegistry::store::<Self>(TypeDescription::Leaf)
     }
 
-    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+    fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         Hash::hash(this, h)
     }
 }
@@ -659,8 +659,8 @@ impl Value for DynVal {
         TypeRegistry::store::<Self>(TypeDescription::Leaf)
     }
 
-    fn hash<H: Hasher>(_this: &Self::Transformed, _h: &mut H) {
-        todo!()
+    fn hash(_this: &Self::Transformed, _h: &mut DefaultHasher) {
+        // this is undefined
     }
 }
 
@@ -705,7 +705,7 @@ impl Value for () {
         TypeRegistry::store::<Self>(TypeDescription::Leaf)
     }
 
-    fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+    fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         Hash::hash(this, h)
     }
 }
@@ -770,7 +770,7 @@ macro_rules! simple_value {
                 TypeRegistry::store::<Self>(TypeDescription::Leaf)
             }
 
-            fn hash<H: Hasher>(this: &Self::Transformed, h: &mut H) {
+            fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
                 $p(this, h)
             }
         }

@@ -427,6 +427,8 @@ impl Lowerer<'_, '_> {
                 })
                 .collect();
 
+            self.new_block(variant_lbl);
+
             let Some(layouts) = variant
                 .1
                 .iter()
@@ -443,7 +445,6 @@ impl Lowerer<'_, '_> {
                 continue;
             };
 
-            self.new_block(variant_lbl);
             self.emit_jump(lbls[0]);
 
             let mut builder = LayoutBuilder::new();

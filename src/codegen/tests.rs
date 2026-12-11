@@ -6815,3 +6815,53 @@ fn module_type_in_args() {
 
     f.call(Val(Dummy));
 }
+
+#[test]
+fn hash_tests() {
+    fn hash<T: std::hash::Hash>(x: T) -> u64 {
+        use std::hash::Hasher;
+        let mut h = std::hash::DefaultHasher::new();
+        x.hash(&mut h);
+        h.finish()
+    }
+
+    #[derive(Hash)]
+    struct Foo {
+        x: i32,
+        y: i32,
+    }
+
+    let s = src!("fn main() -> u64 { std.hash(0i32) }");
+    let f = compile(s).get_function::<fn() -> u64>("main").unwrap();
+    assert_eq!(f.call(), hash(0i32));
+
+    let s = src!("fn main() -> u64 { std.hash(5i32) }");
+    let f = compile(s).get_function::<fn() -> u64>("main").unwrap();
+    assert_eq!(f.call(), hash(5i32));
+
+    // This one is not the same as Rust and that's fine.
+    let s = src!("fn main() -> u64 { std.hash(Some(5)) }");
+    let f = compile(s).get_function::<fn() -> u64>("main").unwrap();
+    f.call();
+
+    let s = src!(
+        "
+        record Foo { x: i32, y: i32 }
+        fn main() -> u64 { std.hash(Foo { x: 10, y: 20 }) }"
+    );
+    let f = compile(s).get_function::<fn() -> u64>("main").unwrap();
+    assert_eq!(f.call(), hash(Foo { x: 10, y: 20 }));
+
+    let s = src!("fn main() -> u64 { std.hash({ x: 10, y: 20 }) }");
+    let f = compile(s).get_function::<fn() -> u64>("main").unwrap();
+    assert_eq!(f.call(), hash(Foo { x: 10, y: 20 }));
+
+    // This one is not the same as Rust and that's fine.
+    let s = src!("fn main() -> u64 { std.hash([1, 2, 3, 4, 5]) }");
+    let f = compile(s).get_function::<fn() -> u64>("main").unwrap();
+    f.call();
+
+    let s = src!("fn main() -> u64 { std.hash(()) }");
+    let f = compile(s).get_function::<fn() -> u64>("main").unwrap();
+    assert_eq!(f.call(), hash(()));
+}

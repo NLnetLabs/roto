@@ -9,6 +9,7 @@ use crate::{
         lower::LowerCtx,
     },
     mir::{Ty, TyRef},
+    runtime::layout::{Layout, LayoutBuilder},
     typechecker::{
         scope::{ScopeRef, ScopeType},
         types::{FloatSize, IntKind, IntSize, Primitive},
@@ -19,6 +20,21 @@ use crate::{
 use super::Lowerer;
 
 impl Lowerer<'_, '_> {
+    fn call_hash_of(&mut self, var: Var, hasher_ptr: Var, ty: TyRef) {
+        let type_id = ty.type_id();
+        self.emit(Instruction::Call {
+            to: None,
+            ctx: None,
+            func: format!("::generated::hash_{type_id}").into(),
+            args: vec![hasher_ptr.clone().into(), var.clone().into()],
+            return_ptr: None,
+        });
+
+        // When that happens we also need to make sure that the clone function
+        // will be generated.
+        self.ctx.hash_to_generate.push_back(ty);
+    }
+
     pub fn generate_hashs(ctx: &mut LowerCtx<'_>) -> Vec<Item> {
         // We collect all the generated functions in here.
         let mut functions = Vec::new();
@@ -119,10 +135,98 @@ impl Lowerer<'_, '_> {
 
         match self.ctx.type_info.ty_pool.get(ty) {
             Ty::Unit | Ty::Never => {
+                // do nothing
                 self.emit_return(None);
             }
-            Ty::Record(_items) => todo!(),
-            Ty::Enum(_items) => todo!(),
+            Ty::Record(fields) => {
+                let mut builder = LayoutBuilder::new();
+                for (_, ty) in fields.clone() {
+                    let Some(layout) = self.layout_of(ty) else {
+                        continue;
+                    };
+
+                    let new_offset = builder.add(&layout);
+                    let field_ptr =
+                        self.offset(val_ptr.clone(), new_offset as u32);
+                    self.call_hash_of(field_ptr, hasher_ptr.clone(), ty);
+                }
+                self.emit_return(None);
+            }
+            Ty::Enum(variants) => {
+                let variants = variants.clone();
+
+                let current_label = self.current_label();
+                let lbl_prefix = self
+                    .ctx
+                    .label_store
+                    .wrap_internal(current_label, "clone".into());
+
+                let branches: Vec<_> = (0..variants.len())
+                    .map(|i| {
+                        let ident = Identifier::from(&format!("variant_{i}"));
+                        let lbl = self
+                            .ctx
+                            .label_store
+                            .wrap_internal(lbl_prefix, ident);
+                        (i, lbl)
+                    })
+                    .collect();
+
+                let offset_var = self.offset(val_ptr.clone(), 0);
+
+                // Hash the discriminant first.
+                self.call_hash_of(
+                    val_ptr.clone(),
+                    hasher_ptr.clone(),
+                    TyRef::U8,
+                );
+
+                // Now read the discriminant so we can branch on it.
+                let discriminant = self.new_tmp(IrType::U8);
+                self.emit(Instruction::Read {
+                    to: discriminant.clone(),
+                    from: offset_var.into(),
+                    ty: IrType::U8,
+                });
+
+                let mut lbls = branches.clone();
+                let default_lbl = lbls.pop().unwrap().1;
+
+                self.emit(Instruction::Switch {
+                    examinee: discriminant.into(),
+                    branches: lbls,
+                    default: default_lbl,
+                });
+
+                for (idx, lbl) in branches {
+                    self.new_block(lbl);
+                    let variant = &variants[idx];
+
+                    let Some(layouts) = variant
+                        .1
+                        .iter()
+                        .map(|ty| {
+                            let layout = self.layout_of(*ty)?;
+                            Some((ty, layout))
+                        })
+                        .collect::<Option<Vec<_>>>()
+                    else {
+                        // If one of the items is uninhabited then we don't have to do anything here
+                        self.emit(Instruction::Return(None));
+                        continue;
+                    };
+                    let mut builder = LayoutBuilder::new();
+                    builder.add(&Layout::of::<u8>());
+                    for (ty, layout) in layouts {
+                        let new_offset = builder.add(&layout);
+                        let field_ptr =
+                            self.offset(val_ptr.clone(), new_offset as u32);
+                        self.call_hash_of(field_ptr, hasher_ptr.clone(), *ty);
+                    }
+
+                    self.emit_return(None);
+                }
+            }
             _ => {
                 let hash_fn = self.get_runtime_hash(ty);
                 self.emit(Instruction::Hash {

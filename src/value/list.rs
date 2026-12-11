@@ -19,7 +19,7 @@
 
 use std::{
     alloc::{Layout, handle_alloc_error},
-    hash::Hash,
+    hash::DefaultHasher,
     ptr::NonNull,
     sync::{Arc, Mutex},
 };
@@ -162,7 +162,7 @@ pub mod ffi {
 pub mod boundary {
     use std::{
         alloc::Layout,
-        hash::Hash,
+        hash::{DefaultHasher, Hash},
         marker::PhantomData,
         mem::{ManuallyDrop, MaybeUninit},
         ptr::NonNull,
@@ -196,9 +196,9 @@ pub mod boundary {
         _phantom: PhantomData<T::Transformed>,
     }
 
-    impl<T: Value> Hash for List<T> {
-        fn hash<H: std::hash::Hasher>(&self, _h: &mut H) {
-            todo!()
+    impl<T: Value> List<T> {
+        pub(crate) fn hash_impl(&self, h: &mut DefaultHasher) {
+            self.inner.hash_impl(h);
         }
     }
 
@@ -556,9 +556,15 @@ type T = ();
 #[derive(Clone)]
 pub(crate) struct ErasedList(Arc<Mutex<RawList>>);
 
-impl Hash for ErasedList {
-    fn hash<H: std::hash::Hasher>(&self, _h: &mut H) {
-        todo!()
+impl ErasedList {
+    pub fn hash_impl(&self, h: &mut DefaultHasher) {
+        let this = self.0.lock().unwrap();
+        for i in 0..this.len() {
+            let elem = this.get(i).unwrap();
+            unsafe {
+                (this.vtable.hash_fn)(h as *mut DefaultHasher, elem.as_ptr())
+            };
+        }
     }
 }
 

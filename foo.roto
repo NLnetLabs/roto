@@ -1,4 +1,0 @@
-fn main() {
-    print(std.hash(5u32).to_string());
-    print(std.hash("hello").to_string());
-}
