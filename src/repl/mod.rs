@@ -848,15 +848,15 @@ impl Validator for RotoValidator {
 
 struct RotoPrompt;
 
-static DIM: &str = "\x1B[2m";
+static PURPLE: &str = "\x1B[35m";
 static RESET: &str = "\x1B[m";
 
 impl Prompt for RotoPrompt {
     fn line_prefix(&mut self, info: &LineInfo) -> Option<String> {
         if info.line == 1 && !info.continuation {
-            Some(format!("{DIM}>>> {RESET}"))
+            Some(format!("{PURPLE}>>> {RESET}"))
         } else {
-            Some(format!("{DIM}... {RESET}"))
+            Some(format!("{PURPLE}... {RESET}"))
         }
     }
 }
