@@ -137,7 +137,7 @@ Roto is distributed under the terms of the BSD-3-clause license.
 See LICENSE for details.
 
 [cranelift]: https://cranelift.dev
-[Rotonda]: https://github.com/NlnetLabs/rotonda
+[Rotonda]: https://codeberg.org/NlnetLabs/rotonda
 [Codeberg repository]: https://codeberg.org/NLnetLabs/roto
 [Manual]: https://roto.docs.nlnetlabs.nl/
 [crate]: https://crates.io/crates/roto

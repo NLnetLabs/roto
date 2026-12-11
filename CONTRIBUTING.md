@@ -116,7 +116,7 @@ definitions for code editors. You can contribute such tooling for your favorite
 editor to the `tooling/` folder.
 
 The `tree-sitter` grammar for Roto lives [in its own
-repository](https://github.com/NLnetLabs/tree-sitter-roto).
+repository](https://codeberg.org/NLnetLabs/tree-sitter-roto).
 
 ### Contributing code
 
@@ -187,7 +187,7 @@ The steps for releasing a new version of Roto are:
 8. Post it to the socials!
 
 [community forum]: https://community.nlnetlabs.nl/c/roto/7
-[issue tracker]: https://github.com/NLnetLabs/roto/issues
+[issue tracker]: https://codeberg.org/NLnetLabs/roto/issues
 [reStructuredText]: http://www.sphinx-doc.org/en/stable/rest.html
 [ReadTheDocs]: https://readthedocs.org/
 [Sphinx]: http://www.sphinx-doc.org

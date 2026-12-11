@@ -113,7 +113,7 @@ html_css_files = ["css/nlnetlabs.css", "css/roto.css"]
 html_title = "Roto Manual"
 html_favicon = 'resources/icon.svg'
 html_theme_options = {
-    'source_repository': 'https://github.com/NLnetLabs/routinator/',
+    'source_repository': 'https://codeberg.org/NLnetLabs/roto/',
     'source_branch': os.environ.get('READTHEDOCS_GIT_IDENTIFIER', 'main'),
     'source_directory': 'doc/manual/source/',
     'light_logo': 'logo_black.svg',
@@ -381,7 +381,7 @@ class RotoLexer(RegexLexer):
             (r'[^"]', token.String),
             (r'"', token.String, "#pop"),
         ],
-        'expr-inside-f-string': [            
+        'expr-inside-f-string': [
             (r'\}', token.String.Interpol, "#pop"),
             include('root'),
         ],
