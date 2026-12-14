@@ -148,7 +148,7 @@ impl Lowerer<'_, '_> {
         }
     }
 
-    pub fn generate_clones(ctx: &mut LowerCtx<'_>) -> Vec<Item> {
+    pub fn generate_clone_fns(ctx: &mut LowerCtx<'_>) -> Vec<Item> {
         // We collect all the generated functions in here.
         let mut functions = Vec::new();
 

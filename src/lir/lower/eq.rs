@@ -119,7 +119,7 @@ impl Lowerer<'_, '_> {
         }
     }
 
-    pub fn generate_eqs(ctx: &mut LowerCtx<'_>) -> Vec<Item> {
+    pub fn generate_eq_fns(ctx: &mut LowerCtx<'_>) -> Vec<Item> {
         // We collect all the generated functions in here.
         let mut functions = Vec::new();
 

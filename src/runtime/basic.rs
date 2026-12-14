@@ -495,7 +495,7 @@ pub fn built_ins() -> Library {
             use std::hash::DefaultHasher;
             use std::hash::Hasher;
             let mut hasher = DefaultHasher::new();
-            let hasher_ptr = &mut hasher as *mut _;
+            let hasher_ptr = &raw mut hasher;
             unsafe { (v.hash_fn)(hasher_ptr, x.0) };
             hasher.finish()
         }

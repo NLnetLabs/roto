@@ -96,7 +96,7 @@ pub use runtime::Runtime;
 /// custom type in [`Val`](crate::value::Val).
 ///
 /// ```rust
-/// # #[derive(Clone, Copy, PartialEq)]
+/// # #[derive(Clone, Copy, Hash, PartialEq)]
 /// # struct Foo;
 /// # use roto::value::Val;
 /// # roto::library! {
@@ -114,9 +114,9 @@ pub use runtime::Runtime;
 /// closures can use variables from their environment.
 ///
 /// ```rust
-/// # #[derive(Clone, PartialEq)]
+/// # #[derive(Clone, Hash, PartialEq)]
 /// # struct Foo;
-/// # #[derive(Clone, PartialEq)]
+/// # #[derive(Clone, Hash, PartialEq)]
 /// # struct Bar;
 /// # use roto::value::Val;
 /// # roto::library! {
@@ -140,7 +140,7 @@ pub use runtime::Runtime;
 /// ## Constants
 ///
 /// ```rust
-/// # #[derive(Clone, PartialEq)]
+/// # #[derive(Clone, Hash, PartialEq)]
 /// # struct Foo(i32);
 /// # use roto::value::Val;
 /// # roto::library! {
@@ -174,7 +174,7 @@ pub use runtime::Runtime;
 /// </div>
 ///
 /// ```rust
-/// # #[derive(Clone, PartialEq)]
+/// # #[derive(Clone, Hash, PartialEq)]
 /// # struct Foo;
 /// # use roto::value::Val;
 /// # roto::library! {

@@ -561,6 +561,9 @@ impl ErasedList {
         let this = self.0.lock().unwrap();
         for i in 0..this.len() {
             let elem = this.get(i).unwrap();
+
+            // SAFETY: These values are valid because they are within the length of
+            // the list.
             unsafe {
                 (this.vtable.hash_fn)(h as *mut DefaultHasher, elem.as_ptr())
             };

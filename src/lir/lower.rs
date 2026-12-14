@@ -92,16 +92,16 @@ impl Lowerer<'_, '_> {
         // generated before we start evaluating any constants, so they need to
         // go at the front.
         let mut all_functions = Vec::new();
-        let mut clone_functions = Self::generate_clones(ctx);
+        let mut clone_functions = Self::generate_clone_fns(ctx);
         all_functions.append(&mut clone_functions);
 
-        let mut drop_functions = Self::generate_drops(ctx);
+        let mut drop_functions = Self::generate_drop_fns(ctx);
         all_functions.append(&mut drop_functions);
 
-        let eq_functions = Self::generate_eqs(ctx);
+        let eq_functions = Self::generate_eq_fns(ctx);
         all_functions.extend(eq_functions);
 
-        let hash_functions = Self::generate_hashs(ctx);
+        let hash_functions = Self::generate_hash_fns(ctx);
         all_functions.extend(hash_functions);
 
         all_functions.append(&mut functions);

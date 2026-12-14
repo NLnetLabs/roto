@@ -527,9 +527,12 @@ impl<'r> Lowerer<'r> {
             );
         };
         let lbl = ctx.continue_lbl;
+
+        // False positive: self is used in the loop.
+        #[expect(clippy::unnecessary_to_owned)]
         for slot in self.stack_slots[ctx.stack..].to_vec().into_iter().rev() {
             for (var, ty) in slot.into_iter().rev() {
-                self.emit_drop(Place::new(var, ty.clone()), ty);
+                self.emit_drop(Place::new(var, ty), ty);
             }
         }
         self.emit_jump(lbl);
@@ -541,9 +544,12 @@ impl<'r> Lowerer<'r> {
             ice!("TypeChecker should enforce that `break` is used in a loop");
         };
         let lbl = ctx.break_lbl;
+
+        // False positive: self is used in the loop.
+        #[expect(clippy::unnecessary_to_owned)]
         for slot in self.stack_slots[ctx.stack..].to_vec().into_iter().rev() {
             for (var, ty) in slot.into_iter().rev() {
-                self.emit_drop(Place::new(var, ty.clone()), ty);
+                self.emit_drop(Place::new(var, ty), ty);
             }
         }
         self.emit_jump(lbl);

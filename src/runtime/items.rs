@@ -266,7 +266,7 @@ impl Type {
     /// use roto::value::Val;
     /// use roto::runtime::items::Type;
     ///
-    /// #[derive(Clone, Copy, PartialEq)]
+    /// #[derive(Clone, Copy, Hash, PartialEq)]
     /// struct Foo(i32);
     ///
     /// Type::copy::<Val<Foo>>("Foo", "This is a foo!", location!()).unwrap();

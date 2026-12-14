@@ -35,7 +35,7 @@ impl Lowerer<'_, '_> {
         self.ctx.hash_to_generate.push_back(ty);
     }
 
-    pub fn generate_hashs(ctx: &mut LowerCtx<'_>) -> Vec<Item> {
+    pub fn generate_hash_fns(ctx: &mut LowerCtx<'_>) -> Vec<Item> {
         // We collect all the generated functions in here.
         let mut functions = Vec::new();
 
