@@ -20,12 +20,12 @@
 
 use std::{
     alloc::{Layout, handle_alloc_error},
-    hash::DefaultHasher,
+    hash::{BuildHasher, DefaultHasher, Hash, Hasher, RandomState},
     ptr::NonNull,
     sync::{Arc, Mutex},
 };
 
-use crate::value::{VTable, vtable::DropFn};
+use crate::{runtime::layout::LayoutBuilder, value::VTable};
 
 /// The functions for list operations that we call from Roto
 pub mod ffi {
@@ -265,8 +265,47 @@ type V = ();
 pub(crate) struct ErasedMap(Arc<Mutex<RawMap>>);
 
 impl ErasedMap {
-    pub fn hash_impl(&self, _h: &mut DefaultHasher) {
-        todo!()
+    pub fn hash_impl(&self, h: &mut DefaultHasher) {
+        // We need to hash stably without any order of the keys.
+        // So the general idea is this:
+        //
+        //  - Create a new hasher `DefaultHasher::new()`.
+        //  - Use that hasher to hash the key-value pairs.
+        //  - Store those in a `Vec`
+        //  - Sort that `Vec`.
+        //  - Write all those hashes into `h`.
+        //
+        // This is cursed and slow, but the best we can do.
+
+        let this = self.0.lock().unwrap();
+
+        let mut hashes = Vec::new();
+        for i in 0..this.len() {
+            let item_ptr =
+                unsafe { this.items.byte_add(i * this.item_layout.size()) };
+
+            let mut hasher = DefaultHasher::new();
+            let key_ptr = unsafe { item_ptr.byte_add(this.key_offset) };
+            unsafe {
+                (this.key_vtable.hash_fn)(&raw mut hasher, key_ptr.as_ptr())
+            };
+
+            let value_ptr = unsafe { item_ptr.byte_add(this.value_offset) };
+            unsafe {
+                (this.value_vtable.hash_fn)(
+                    &raw mut hasher,
+                    value_ptr.as_ptr(),
+                )
+            };
+
+            hashes.push(hasher.finish());
+        }
+
+        hashes.sort();
+
+        for hash in hashes {
+            hash.hash(h);
+        }
     }
 }
 
@@ -286,22 +325,26 @@ impl PartialEq for ErasedMap {
         }
 
         for i in 0..this.len() {
-            // SAFETY: `i` is less than `this.len`
-            let key1 = unsafe { this.get_key(i) };
+            let item_ptr =
+                unsafe { this.items.byte_add(i * this.item_layout.size()) };
+
+            let key_ptr = unsafe { item_ptr.byte_add(this.key_offset) };
 
             // SAFETY: `i` is less than `this.len`
-            let value1 = unsafe { this.get_value(i) };
-
-            // SAFETY: `i` is less than `this.len`
-            let Some(value2) = (unsafe { other.get(key1) }) else {
+            let Some(other_value) = (unsafe { other.get(key_ptr) }) else {
                 return false;
             };
+
+            let value_ptr = unsafe { item_ptr.byte_add(this.value_offset) };
 
             // SAFETY: These values are valid because they are within the length of
             // the list. Note that this is of course not really safe, because the
             // types need to be the same, but we can't enforce that here.
             let is_eq = unsafe {
-                (this.value_vtable.eq_fn)(value1.as_ptr(), value2.as_ptr())
+                (this.value_vtable.eq_fn)(
+                    value_ptr.as_ptr(),
+                    other_value.as_ptr(),
+                )
             };
 
             if !is_eq {
@@ -371,31 +414,50 @@ impl ErasedMap {
 }
 
 struct RawMap {
-    /// Pointer to the current allocation
+    /// Sparse map of indices into the dense map.
     ///
-    /// If the element type is zero-sized this will be a dangling pointer
-    /// and no allocation will happen.
-    key_ptr: NonNull<K>,
-
-    /// Pointer to the current allocation
+    /// This is effecively a `Vec<Slot>` where:
+    /// ```ignore
+    /// enum Slot {
+    ///     Empty,
+    ///     Tombstone,
+    ///     Index(usize),
+    /// }
+    /// ```
     ///
-    /// If the element type is zero-sized this will be a dangling pointer
-    /// and no allocation will happen.
-    value_ptr: NonNull<V>,
+    /// But instead of an `enum`, we just use a `usize` and use `usize::MAX` as
+    /// empty and `usize::MAX - 1` as tombstone.
+    ///
+    /// The length of this `Vec` is the `capacity` of the map.
+    indices: Vec<Slot>,
 
-    /// Length of the list
+    /// The items in the map.
+    ///
+    /// This is effectively `Vec<Option<(u64, K, V)>>`, but we encode it more
+    /// efficiently because we set the hash to `u64::MAX` to indicate a
+    /// tombstone.
+    ///
+    /// The capacity of this array is the same as the length of `indices` and
+    /// all values after `cursor` should be considered uninitialized.
+    items: NonNull<()>,
+
+    /// Cursor into the dense map; i.e. where we should write the next value.
+    cursor: usize,
+
+    /// Length of the map; i.e. the number of elements in it.
     len: usize,
 
-    /// Capacity of this current allocation
-    ///
-    /// If the element type is zero-sized, this will be usize::MAX.
-    capacity: usize,
+    item_layout: roto::value::Layout,
+    key_offset: usize,
+    value_offset: usize,
 
     /// V-Table of the key type
     key_vtable: VTable,
 
     /// V-Table of the value type
     value_vtable: VTable,
+
+    state: RandomState,
 }
 
 // SAFETY: The RawList is only not Send because of the pointer, but that simply
@@ -407,20 +469,16 @@ unsafe impl Sync for RawMap {}
 
 impl Drop for RawMap {
     fn drop(&mut self) {
-        let len = self.len;
-        self.len = 0;
-
-        // SAFETY: We are the drop function, so the keys won't be referenced
-        // anymore.
-        unsafe { self.drop_key_elements_with(len) };
-
-        // SAFETY: We are the drop function, so the values won't be referenced
-        // anymore.
-        unsafe { self.drop_value_elements_with(len) };
-
-        // SAFETY: We are the only one to dealloc
         unsafe { self.dealloc() };
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Slot(usize);
+
+impl Slot {
+    const EMPTY: Self = Self(usize::MAX);
+    const TOMBSTONE: Self = Self(usize::MAX - 1);
 }
 
 impl RawMap {
@@ -428,74 +486,50 @@ impl RawMap {
         Self::with_capacity(0, key_vtable, value_vtable)
     }
 
-    /// Drop all keys in the map
-    ///
-    /// # Safety
-    ///
-    /// - The keys must be considered dropped after this function.
-    unsafe fn drop_key_elements_with(&mut self, len: usize) {
-        let Some(drop_fn) = self.key_vtable.drop_fn else {
-            return;
-        };
-
-        for i in 0..len {
-            let offset = self.offset_of_key(i);
-
-            // SAFETY: We stay within the allocation because we stay within the
-            // length and therefore within the capacity of the list.
-            let ptr = unsafe { self.key_ptr.byte_add(offset).as_ptr() };
-
-            // SAFETY: We give drop_fn the pointer of the value to drop as
-            // argument.
-            unsafe { (drop_fn)(ptr) }
-        }
-    }
-
-    /// Drop all values in the map
-    ///
-    /// # Safety
-    ///
-    /// - The values must be considered dropped after this function.
-    unsafe fn drop_value_elements_with(&mut self, len: usize) {
-        let Some(drop_fn) = self.value_vtable.drop_fn else {
-            return;
-        };
-
-        for i in 0..len {
-            // SAFETY: The index is less than self.len by construction and we
-            // require that the values are not used after this function.
-            unsafe { self.drop_value(i, drop_fn) };
-        }
-    }
-
     fn with_capacity(
         capacity: usize,
         key_vtable: VTable,
         value_vtable: VTable,
     ) -> Self {
-        // Create a dangling non-null pointer with the right alignment
-        // SAFETY: Align cannot be zero, so a pointer constructed with it won't be null.
-        let key_ptr = unsafe {
-            NonNull::new_unchecked(std::ptr::without_provenance_mut(
-                key_vtable.align(),
-            ))
+        let mut item_layout = LayoutBuilder::new();
+
+        let _hash_offset = item_layout.add(&roto::value::Layout::of::<u64>());
+
+        let key_offset = {
+            let size = key_vtable.size();
+            let align = key_vtable.align();
+            item_layout.add(&roto::value::Layout::new(size, align))
         };
+
+        let value_offset = {
+            let size = value_vtable.size();
+            let align = value_vtable.align();
+            item_layout.add(&roto::value::Layout::new(size, align))
+        };
+
+        let item_layout = item_layout.finish();
+
+        let indices = Vec::new();
 
         // Create a dangling non-null pointer with the right alignment
         // SAFETY: Align cannot be zero, so a pointer constructed with it won't be null.
-        let value_ptr = unsafe {
+        let items = unsafe {
             NonNull::new_unchecked(std::ptr::without_provenance_mut(
-                value_vtable.align(),
+                item_layout.align(),
             ))
         };
 
         let mut this = Self {
-            key_ptr,
-            value_ptr,
             len: 0,
-            capacity: 0,
+            cursor: 0,
             key_vtable,
             value_vtable,
+            indices,
+            items,
+            item_layout,
+            key_offset,
+            value_offset,
+            state: RandomState::new(),
         };
 
         this.reserve(capacity);
@@ -503,19 +537,84 @@ impl RawMap {
         this
     }
 
-    fn current_key_memory(&self) -> Option<NonNull<K>> {
-        if self.key_vtable.size() == 0 || self.capacity == 0 {
-            None
-        } else {
-            Some(self.key_ptr)
+    fn reserve(&mut self, added: usize) {
+        let new_required = self.cursor.checked_add(added).unwrap();
+        let new_capacity = compute_capacity(new_required);
+        if new_capacity > self.capacity() {
+            self.rebuild(new_capacity);
         }
     }
 
-    fn current_value_memory(&self) -> Option<NonNull<V>> {
-        if self.value_vtable.size() == 0 || self.capacity == 0 {
-            None
-        } else {
-            Some(self.value_ptr)
+    fn rebuild(&mut self, capacity: usize) {
+        assert!(capacity >= self.len());
+
+        let mut indices = Vec::new();
+        indices.resize(capacity, Slot::EMPTY);
+
+        let items = unsafe {
+            alloc_array(
+                Layout::from_size_align(
+                    self.item_layout.size(),
+                    self.item_layout.align(),
+                )
+                .unwrap(),
+                capacity,
+            )
+        };
+
+        let mut new_map = Self {
+            indices,
+            items,
+            cursor: 0,
+            len: 0,
+            item_layout: self.item_layout.clone(),
+            key_offset: self.key_offset,
+            value_offset: self.value_offset,
+            key_vtable: self.key_vtable.clone(),
+            value_vtable: self.value_vtable.clone(),
+            state: self.state.clone(),
+        };
+
+        let item_size = self.item_layout.size();
+        for idx in 0..self.cursor {
+            // TODO: if tombstone, ignore.
+
+            let item_ptr =
+                unsafe { self.items.byte_offset((idx * item_size) as isize) };
+
+            let hash = unsafe { item_ptr.cast::<u64>().read() };
+
+            let cursor = new_map.cursor;
+
+            new_map.write_to_empty_slot(hash, cursor);
+
+            let dst = unsafe {
+                new_map.items.byte_offset((cursor * item_size) as isize)
+            };
+
+            unsafe {
+                std::ptr::copy_nonoverlapping(
+                    item_ptr.as_ptr().cast::<u8>(),
+                    dst.as_ptr().cast::<u8>(),
+                    item_size,
+                )
+            };
+
+            new_map.cursor += 1;
+            new_map.len += 1;
+        }
+
+        let old = std::mem::replace(self, new_map);
+        std::mem::forget(old);
+    }
+
+    fn write_to_empty_slot(&mut self, hash: u64, idx: usize) {
+        for candidate in Self::probe(hash, self.indices.len()) {
+            let slot = self.indices.get_mut(candidate).unwrap();
+            if *slot == Slot::EMPTY {
+                *slot = Slot(idx);
+                return;
+            }
         }
     }
 
@@ -524,44 +623,115 @@ impl RawMap {
     ///  - `key_ptr` must be a valid pointer to `K`.
     ///  - This function takes ownership of `key_ptr` and `value_ptr`.
     unsafe fn insert(&mut self, key_ptr: NonNull<K>, value_ptr: NonNull<V>) {
-        // SAFETY: We require that `key_ptr` is valid and we don't transfer
-        // ownership.
-        let key_idx = unsafe { self.key_index(key_ptr) };
-        match key_idx {
-            Some(idx) => {
-                if let Some(drop_fn) = self.value_vtable.drop_fn {
-                    // SAFETY: `idx` is less than `self.len` and we don't
-                    // use the value at `idx` later because we immediately
-                    // write a new value to this location.
-                    unsafe { self.drop_value(idx, drop_fn) };
-                }
-                // SAFETY: `idx` is less than `self.len` and `value_ptr` is
-                // valid. We transfer ownership of `value_ptr` here.
-                unsafe { self.write_value(idx, value_ptr) };
+        self.reserve(1);
 
-                // We didn't store the key value anywhere, so we need to drop
-                // it.
-                if let Some(drop_fn) = self.key_vtable.drop_fn {
-                    // SAFETY: We have ownership over `key_ptr` and haven't
-                    // dropped it yet. We also don't use it later.
-                    unsafe { (drop_fn)(key_ptr.as_ptr()) }
-                }
+        let hash = self.compute_hash(key_ptr);
+        let slot_idx = self.find_slot(hash, key_ptr);
+        let slot = self.indices.get_mut(slot_idx).unwrap();
+
+        if *slot == Slot::EMPTY {
+            *slot = Slot(self.cursor);
+            let idx = self.cursor;
+            self.cursor += 1;
+            let dst_ptr =
+                unsafe { self.items.byte_add(idx * self.item_layout.size()) };
+
+            unsafe { dst_ptr.cast::<u64>().write(hash) };
+
+            let dst_key_ptr = unsafe { dst_ptr.byte_add(self.key_offset) };
+            unsafe {
+                std::ptr::copy_nonoverlapping(
+                    key_ptr.cast::<u8>().as_ptr(),
+                    dst_key_ptr.cast::<u8>().as_ptr(),
+                    self.key_vtable.size(),
+                )
+            };
+
+            let dst_value_ptr =
+                unsafe { dst_ptr.byte_add(self.value_offset) };
+            unsafe {
+                std::ptr::copy_nonoverlapping(
+                    value_ptr.cast::<u8>().as_ptr(),
+                    dst_value_ptr.cast::<u8>().as_ptr(),
+                    self.value_vtable.size(),
+                )
+            };
+            self.len += 1;
+        } else {
+            let other_ptr = unsafe {
+                self.items.byte_add(slot.0 * self.item_layout.size())
+            };
+            let other_value =
+                unsafe { other_ptr.byte_add(self.value_offset) };
+            if let Some(drop_fn) = self.value_vtable.drop_fn {
+                unsafe { (drop_fn)(other_value.as_ptr()) }
             }
-            None => {
-                self.reserve(1);
-
-                // SAFETY: `idx` is less than `self.capacity` because we
-                // reserved space for it. The value of `key_ptr` is valid and
-                // we transfer ownership of `key_ptr` here.
-                unsafe { self.write_key(self.len, key_ptr) };
-
-                // SAFETY: `idx` is less than `self.capacity` because we
-                // reserved space for it. The value of `value_ptr` is valid and
-                // we transfer ownership of `value_ptr` here.
-                unsafe { self.write_value(self.len, value_ptr) };
-                self.len += 1;
+            unsafe {
+                std::ptr::copy_nonoverlapping(
+                    value_ptr.cast::<u8>().as_ptr(),
+                    other_value.cast::<u8>().as_ptr(),
+                    self.value_vtable.size(),
+                )
+            };
+            if let Some(drop_fn) = self.key_vtable.drop_fn {
+                unsafe { (drop_fn)(key_ptr.as_ptr()) }
             }
         }
+    }
+
+    fn compute_hash(&self, key_ptr: NonNull<K>) -> u64 {
+        let mut hasher = self.state.build_hasher();
+        unsafe {
+            (self.key_vtable.hash_fn)(&raw mut hasher, key_ptr.as_ptr())
+        };
+        hasher.finish()
+    }
+
+    fn find_slot(&self, hash: u64, key_ptr: NonNull<K>) -> usize {
+        let len = self.indices.len();
+
+        for candidate in Self::probe(hash, len) {
+            let slot = self.indices.get(candidate).unwrap();
+            if *slot == Slot::EMPTY {
+                return candidate;
+            }
+
+            if *slot == Slot::TOMBSTONE {
+                continue;
+            }
+
+            let idx = slot.0;
+            let other_ptr =
+                unsafe { self.items.byte_add(idx * self.item_layout.size()) };
+            let other_hash = unsafe { other_ptr.cast::<u64>().read() };
+
+            if hash != other_hash {
+                continue;
+            }
+
+            let other_key = unsafe { other_ptr.byte_add(self.key_offset) };
+            let are_equal = unsafe {
+                (self.key_vtable.eq_fn)(key_ptr.as_ptr(), other_key.as_ptr())
+            };
+
+            if are_equal {
+                return candidate;
+            }
+        }
+
+        unreachable!()
+    }
+
+    fn probe(hash: u64, modulo: usize) -> impl Iterator<Item = usize> {
+        const PERTURB_SHIFT: usize = 5;
+
+        let mut perturb = hash as usize;
+        let mut candidate = hash as usize % modulo;
+        std::iter::once(candidate).chain(std::iter::from_fn(move || {
+            perturb >>= PERTURB_SHIFT;
+            candidate = ((candidate * 5) + perturb + 1) % modulo;
+            Some(candidate)
+        }))
     }
 
     /// Get a value from the map based on a key.
@@ -571,191 +741,18 @@ impl RawMap {
     ///  - `key_ptr` must be a valid pointer to `K`.
     ///  - This function does not take ownership of the value under `key_ptr`.
     unsafe fn get(&self, key_ptr: NonNull<K>) -> Option<NonNull<V>> {
-        // SAFETY: We require that `key_ptr` is valid.
-        let key_idx = unsafe { self.key_index(key_ptr) };
-
-        // SAFETY: The `idx` is less than `self.len` because we got it
-        // from `Self:::key_index`.
-        key_idx.map(|idx| unsafe { self.get_value(idx) })
-    }
-
-    /// Write a key to an index in the map.
-    ///
-    /// # Safety
-    ///
-    ///  - `idx` must be less than `self.capacity`.
-    ///  - `key_ptr` must be a valid pointer to `K`.
-    ///  - This function takes ownership of the value under `key_ptr`.
-    unsafe fn write_key(&mut self, idx: usize, key_ptr: NonNull<K>) {
-        let offset = self.offset_of_key(idx);
-
-        // The pointers are cast to *mut u8, to ensure that
-        // copy_nonoverlapping will copy a number of bytes.
-        let src = key_ptr.cast::<u8>().as_ptr();
-        let dst = self.key_ptr.cast::<u8>().as_ptr();
-
-        // SAFETY:
-        //  - We stay within the allocation since we reserved the space
-        //    for this element.
-        let dst = unsafe { dst.byte_add(offset) };
-
-        let size = self.key_vtable.size();
-
-        // SAFETY:
-        //  - The pointers have types of *mut u8 and *const u8 so we are
-        //    copying a number of bytes.
-        //  - `src` is valid for reads of `size` bytes since it points to a
-        //    valid `T`.
-        //  - `dst` is valid for writes of `size` bytes since we allocated
-        //    the space for it.
-        unsafe { std::ptr::copy_nonoverlapping(src, dst, size) };
-    }
-
-    /// Drop the value at a certain index.
-    ///
-    /// # Safety
-    ///
-    ///  - `idx` must be less than `self.capacity`.
-    ///  - The value at index `idx` cannot be used anymore.
-    unsafe fn drop_value(&mut self, idx: usize, drop_fn: DropFn) {
-        let offset = self.offset_of_value(idx);
-
-        // SAFETY: We stay within the allocation because we stay within the
-        // length and therefore within the capacity of the list.
-        let ptr = unsafe { self.value_ptr.byte_add(offset).as_ptr() };
-
-        // SAFETY: We give drop_fn the pointer of the value to drop as
-        // argument.
-        unsafe { (drop_fn)(ptr) }
-    }
-
-    /// Write a value to an index in the map.
-    ///
-    /// # Safety
-    ///
-    ///  - `idx` must be less than `self.capacity`.
-    ///  - `value_ptr` must be a valid pointer to `V`.
-    ///  - This function takes ownership of the value under `value_ptr`.
-    unsafe fn write_value(&mut self, idx: usize, value_ptr: NonNull<V>) {
-        let offset = self.offset_of_value(idx);
-
-        // The pointers are cast to *mut u8, to ensure that
-        // copy_nonoverlapping will copy a number of bytes.
-        let src = value_ptr.cast::<u8>().as_ptr();
-        let dst = self.value_ptr.cast::<u8>().as_ptr();
-
-        // SAFETY:
-        //  - We stay within the allocation since we reserved the space
-        //    for this element.
-        let dst = unsafe { dst.byte_add(offset) };
-
-        let size = self.value_vtable.size();
-
-        // SAFETY:
-        //  - The pointers have types of *mut u8 and *const u8 so we are
-        //    copying a number of bytes.
-        //  - `src` is valid for reads of `size` bytes since it points to a
-        //    valid `T`.
-        //  - `dst` is valid for writes of `size` bytes since we allocated
-        //    the space for it.
-        unsafe { std::ptr::copy_nonoverlapping(src, dst, size) };
-    }
-
-    fn reserve(&mut self, added: usize) {
-        // The unwrap is intentional here. There's not much we can do except
-        // panic when this overflows.
-        let new_required = self.len.checked_add(added).unwrap();
-
-        let size = Ord::max(self.key_vtable.size(), self.value_vtable.size());
-        let new_capacity = compute_capacity(size, new_required);
-
-        if new_capacity > self.capacity {
-            if let Some(ptr) = self.current_key_memory() {
-                // SAFETY: At this point, we know that:
-                //
-                //  - The size of the element layout is non-zero.
-                //  - The previous capacity was non-zero since `current_memory`
-                //    returned `Some`.
-                //  - The new capacity is non-zero since it exceed the old
-                //    capacity.
-                let new_ptr = unsafe {
-                    realloc_array(
-                        ptr,
-                        self.key_vtable.layout(),
-                        self.capacity,
-                        new_capacity,
-                    )
-                };
-                self.key_ptr = new_ptr;
-            } else if self.key_vtable.size() > 0 {
-                // SAFETY: At this point, we know that the size of the layout
-                // is not zero and we that the `new_capacity` is not
-                // zero since it must be greater than `self.capacity` which
-                // cannot be negative.
-                let new_ptr = unsafe {
-                    alloc_array(self.key_vtable.layout(), new_capacity)
-                };
-                self.key_ptr = new_ptr;
-            }
-
-            if let Some(ptr) = self.current_value_memory() {
-                // SAFETY: At this point, we know that:
-                //
-                //  - The size of the element layout is non-zero.
-                //  - The previous capacity was non-zero since `current_memory`
-                //    returned `Some`.
-                //  - The new capacity is non-zero since it exceed the old
-                //    capacity.
-                let new_ptr = unsafe {
-                    realloc_array(
-                        ptr,
-                        self.value_vtable.layout(),
-                        self.capacity,
-                        new_capacity,
-                    )
-                };
-                self.value_ptr = new_ptr;
-            } else if self.value_vtable.size() > 0 {
-                // SAFETY: At this point, we know that the size of the layout
-                // is not zero and we that the `new_capacity` is not
-                // zero since it must be greater than `self.capacity` which
-                // cannot be negative.
-                let new_ptr = unsafe {
-                    alloc_array(self.key_vtable.layout(), new_capacity)
-                };
-                self.value_ptr = new_ptr;
-            }
-
-            self.capacity = new_capacity;
+        let hash = self.compute_hash(key_ptr);
+        let slot_idx = self.find_slot(hash, key_ptr);
+        let slot = self.indices.get(slot_idx).unwrap();
+        if *slot == Slot::EMPTY {
+            None
+        } else {
+            let item_ptr = unsafe {
+                self.items.byte_add(slot.0 * self.item_layout.size())
+            };
+            let value_ptr = unsafe { item_ptr.byte_add(self.value_offset) };
+            Some(value_ptr)
         }
-    }
-
-    /// Get a key from the key list
-    ///
-    /// # Safety
-    ///
-    ///  - `idx` needs to be less than `self.len`
-    unsafe fn get_key(&self, idx: usize) -> NonNull<K> {
-        let offset = self.offset_of_key(idx);
-
-        // SAFETY: Since we know that idx < len < capacity and capacity is the
-        // size of the allocation, we know that we'll stay within the
-        // allocation.
-        unsafe { self.key_ptr.byte_add(offset) }
-    }
-
-    /// Get a value from the value list
-    ///
-    /// # Safety
-    ///
-    ///  - `idx` needs to be less than `self.len`
-    unsafe fn get_value(&self, idx: usize) -> NonNull<V> {
-        let offset = self.offset_of_value(idx);
-
-        // SAFETY: Since we know that idx < len < capacity and capacity is the
-        // size of the allocation, we know that we'll stay within the
-        // allocation.
-        unsafe { self.value_ptr.byte_add(offset) }
     }
 
     /// Check whether the map contains a certain key.
@@ -764,75 +761,33 @@ impl RawMap {
     ///
     ///  - `item` must be valid pointer to `K`.
     ///  - The caller is responsible for dropping this value.
-    unsafe fn contains(&self, item: NonNull<K>) -> bool {
-        for i in 0..self.len() {
-            // SAFETY: `i` is less than `self.len`.
-            let elem = unsafe { self.get_key(i) };
-
-            // SAFETY: The element is valid because we got it from the list and
-            // the item is valid because we require it to be.
-            let is_eq = unsafe {
-                (self.key_vtable.eq_fn)(elem.as_ptr(), item.as_ptr())
-            };
-
-            if is_eq {
-                return true;
-            }
-        }
-
-        false
+    unsafe fn contains(&self, key_ptr: NonNull<K>) -> bool {
+        let hash = self.compute_hash(key_ptr);
+        let slot_idx = self.find_slot(hash, key_ptr);
+        let slot = self.indices.get(slot_idx).unwrap();
+        *slot != Slot::EMPTY
     }
 
-    /// # Safety
-    ///
-    ///  - `key` must be a valid pointer to a `K`
-    ///  - We do not take ownership of this value.
-    unsafe fn key_index(&self, key: NonNull<K>) -> Option<usize> {
-        for i in 0..self.len() {
-            // SAFETY: `i` is less than `self.len`.
-            let elem = unsafe { self.get_key(i) };
-
-            // SAFETY: The element is valid because we got it from the list and
-            // the item is valid because we require it to be.
-            let is_eq = unsafe {
-                (self.key_vtable.eq_fn)(elem.as_ptr(), key.as_ptr())
-            };
-
-            if is_eq {
-                return Some(i);
-            }
-        }
-
-        None
-    }
-
-    /// Deallocate this array
+    /// Deallocate the dense map
     ///
     /// # Safety
     ///
     /// This should only be called once.
     unsafe fn dealloc(&mut self) {
-        if let Some(ptr) = self.current_key_memory() {
+        if let Some(ptr) = self.current_memory() {
             // SAFETY: We allocated the ptr with alloc_array or realloc_array.
             unsafe {
-                dealloc_array(ptr, self.key_vtable.layout(), self.capacity)
-            };
-        }
-
-        if let Some(ptr) = self.current_value_memory() {
-            // SAFETY: We allocated the ptr with alloc_array or realloc_array.
-            unsafe {
-                dealloc_array(ptr, self.value_vtable.layout(), self.capacity)
+                dealloc_array(ptr, self.key_vtable.layout(), self.capacity())
             };
         }
     }
 
-    fn offset_of_key(&self, n: usize) -> usize {
-        self.key_vtable.size() * n
-    }
-
-    fn offset_of_value(&self, n: usize) -> usize {
-        self.value_vtable.size() * n
+    fn current_memory(&self) -> Option<NonNull<T>> {
+        if self.capacity() == 0 {
+            None
+        } else {
+            Some(self.items)
+        }
     }
 
     fn is_empty(&self) -> bool {
@@ -844,31 +799,22 @@ impl RawMap {
     }
 
     fn capacity(&self) -> usize {
-        self.capacity
+        self.indices.len()
     }
 }
 
-fn compute_capacity(size: usize, required: usize) -> usize {
+fn compute_capacity(required: usize) -> usize {
     if required == 0 {
         return 0;
     }
 
-    // This is copied from std's Vec
-    //
-    // The idea is that doing multiple allocations for small vecs is not worth it
-    // compared to just using a bit more space.
-    let minimum_capacity = if size == 1 {
-        8
-    } else if size <= 1024 {
-        4
-    } else {
-        1
-    };
+    // We allocate more space than required
+    let required = required + required / 3;
 
     // The unwrap is intentional here. There's not much we can do except
     // panic when this overflows.
     let next_power_of_two = required.checked_next_power_of_two().unwrap();
-    Ord::max(next_power_of_two, minimum_capacity)
+    Ord::max(next_power_of_two, required)
 }
 
 /// # Safety
@@ -889,47 +835,6 @@ unsafe fn alloc_array(elem_layout: Layout, n: usize) -> NonNull<T> {
 
     let Some(ptr) = NonNull::new(ptr) else {
         handle_alloc_error(layout);
-    };
-
-    ptr
-}
-
-/// # Safety
-///
-/// See [`GlobalAllocator::Alloc`]
-///
-/// - `ptr` must have been allocated with `elem_layout` and `old_n`.
-/// - `element_layout` must have a non-zero size.
-/// - `old_n` must be greater than zero.
-/// - `new_n` must be greater than zero.
-///
-unsafe fn realloc_array(
-    ptr: NonNull<T>,
-    elem_layout: Layout,
-    old_n: usize,
-    new_n: usize,
-) -> NonNull<T> {
-    debug_assert!(elem_layout.size() > 0);
-    debug_assert!(old_n > 0);
-    debug_assert!(new_n > 0);
-
-    let old_layout = array_layout(elem_layout, old_n);
-    let new_layout = array_layout(elem_layout, new_n);
-
-    // SAFETY: We ensure that the layout has a non-zero size and require that
-    // the pointer was allocated with alloc.
-    let ptr = unsafe {
-        std::alloc::realloc(
-            ptr.cast::<u8>().as_ptr(),
-            old_layout,
-            new_layout.size(),
-        )
-    };
-
-    let ptr = ptr.cast::<T>();
-
-    let Some(ptr) = NonNull::new(ptr) else {
-        handle_alloc_error(new_layout);
     };
 
     ptr

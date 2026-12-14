@@ -6939,7 +6939,37 @@ fn map_insert_custom() {
         .unwrap();
 
     assert_eq!(f.call("A".into()), Some(3));
+    eprintln!();
     assert_eq!(f.call("B".into()), Some(7));
+    eprintln!();
     assert_eq!(f.call("C".into()), Some(11));
+    eprintln!();
     assert_eq!(f.call("Z".into()), None);
+}
+
+#[test]
+fn map_with_map_key() {
+    let s = src!(
+        r#"
+        fn main() -> i32? {
+            let map1 = Map.new();
+            map1.insert("A", 1);
+            map1.insert("B", 2);
+
+            let map2 = Map.new();
+            map2.insert("B", 2);
+            map2.insert("A", 1);
+
+            let map_map = Map.new();
+            map_map.insert(map1, 3);
+
+            map_map.get(map2)
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> Option<i32>>("main").unwrap();
+
+    assert_eq!(f.call(), Some(3));
 }
