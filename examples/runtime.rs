@@ -3,7 +3,7 @@ use roto::{
     value::{Val, Verdict},
 };
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, Hash, PartialEq)]
 struct Vec2 {
     x: i32,
     y: i32,

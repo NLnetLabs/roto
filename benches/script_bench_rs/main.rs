@@ -15,7 +15,7 @@ use roto::{
     value::{List, RotoString, Val},
 };
 
-#[derive(Clone, Default, PartialEq)]
+#[derive(Clone, Default, Hash, PartialEq)]
 pub struct RustData(pub RotoString);
 
 fn benchmark(c: &mut Criterion) {

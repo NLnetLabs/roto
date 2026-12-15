@@ -96,7 +96,7 @@ impl Lowerer<'_, '_> {
     /// time this function returns. Since types can contain other types that we
     /// haven't generated the drop function for, it might need to generate more
     /// drop functions along the way.
-    pub fn generate_drops(ctx: &mut LowerCtx<'_>) -> Vec<Item> {
+    pub fn generate_drop_fns(ctx: &mut LowerCtx<'_>) -> Vec<Item> {
         // We collect all the generated functions in here.
         let mut functions = Vec::new();
 

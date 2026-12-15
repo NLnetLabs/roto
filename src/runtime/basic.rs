@@ -483,6 +483,26 @@ pub fn built_ins() -> Library {
         use Option::{Some, None};
         use Result::{Ok, Err};
 
+        /// Hash the value and return the result.
+        ///
+        /// This is not in the prelude, so you have to access it via `std.hash`.
+        /// The result is **not** guaranteed to be identical to the same value
+        /// hashed in Rust, even though in many cases it will appear to be the
+        /// same.
+        #[vtables(T)]
+        #[sig = "fn[T](T) -> u64"]
+        fn hash(v: VTable, x: DynVal) -> u64 {
+            use std::hash::DefaultHasher;
+            use std::hash::Hasher;
+            let mut hasher = DefaultHasher::new();
+            let hasher_ptr = &raw mut hasher;
+            unsafe { (v.hash_fn)(hasher_ptr, x.0) };
+            if let Some(f) = v.drop_fn {
+                unsafe { f(x.0) }
+            }
+            hasher.finish()
+        }
+
         /// The boolean type.
         ///
         /// This type has two possible values: `true` and `false`. Several

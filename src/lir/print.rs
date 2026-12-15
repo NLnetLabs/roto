@@ -380,6 +380,17 @@ impl Printable for Instruction {
                     right.print(printer),
                 )
             }
+            Hash {
+                hasher,
+                val,
+                hash_fn,
+            } => {
+                format!(
+                    "hash({}, {}, with={hash_fn:?})",
+                    hasher.print(printer),
+                    val.print(printer),
+                )
+            }
             Drop { var, drop: None } => {
                 format!("mem::drop({}, noop)", var.print(printer))
             }

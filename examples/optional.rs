@@ -4,7 +4,7 @@ use roto::{
 };
 
 #[allow(dead_code)]
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Hash, PartialEq)]
 struct NonEmptyString {
     s: RotoString,
 }

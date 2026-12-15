@@ -1,3 +1,5 @@
+use std::hash::DefaultHasher;
+
 /// A placeholder type alias representing the type parameter of the extern "C" functions
 type T = ();
 
@@ -7,8 +9,11 @@ pub type CloneFn = unsafe extern "C" fn(*mut T, *const T);
 /// A Roto drop function
 pub type DropFn = unsafe extern "C" fn(*mut T);
 
-/// A Roto drop function
+/// A Roto eq function
 pub type EqFn = unsafe extern "C" fn(*const T, *const T) -> bool;
+
+/// A Roto hash function
+pub type HashFn = unsafe extern "C" fn(*mut DefaultHasher, *const T);
 
 /// Vtable of Roto values
 ///
@@ -19,7 +24,7 @@ pub type EqFn = unsafe extern "C" fn(*const T, *const T) -> bool;
 /// If a registered function asks for this value, the compiler will ensure that the vtable
 /// of the correct type is generated on demand. This should generally not be constructed
 /// or modified.
-#[derive(Clone, Debug)]
+#[derive(Clone, Hash, Debug)]
 #[repr(C)]
 pub struct VTable {
     size: usize,
@@ -37,6 +42,9 @@ pub struct VTable {
 
     /// Determines whether two values of this type are equal
     pub eq_fn: EqFn,
+
+    /// Compute the hash of this value.
+    pub hash_fn: HashFn,
 }
 
 impl VTable {
@@ -46,6 +54,7 @@ impl VTable {
         clone_fn: Option<CloneFn>,
         drop_fn: Option<DropFn>,
         eq_fn: EqFn,
+        hash_fn: HashFn,
     ) -> Self {
         Self {
             size,
@@ -53,6 +62,7 @@ impl VTable {
             clone_fn,
             drop_fn,
             eq_fn,
+            hash_fn,
         }
     }
 

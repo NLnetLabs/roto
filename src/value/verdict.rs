@@ -8,7 +8,7 @@
 /// The [`Verdict::into_result`] and [`Verdict::into_option`] methods are
 /// available to map a [`Verdict`] to more conventional types.
 #[repr(u8)]
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Hash, PartialEq, Eq)]
 #[must_use]
 pub enum Verdict<A, R> {
     // WARNING: Roto relies on the order of these variants

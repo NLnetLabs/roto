@@ -35,7 +35,7 @@ use std::ops::{Deref, DerefMut};
 /// ```
 ///
 /// [`Value`]: super::Value
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, PartialOrd, Ord)]
 #[repr(transparent)]
 pub struct Val<T>(pub T);
 

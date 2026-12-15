@@ -36,8 +36,7 @@ use crate::{
         self,
         scope::{ResolvedName, ScopeRef},
     },
-    value::RotoString,
-    value::{CloneFn, DropFn, EqFn},
+    value::{CloneFn, DropFn, EqFn, HashFn, RotoString},
 };
 #[cfg(test)]
 pub use eval::Memory;
@@ -222,6 +221,14 @@ pub enum Instruction {
         right: Operand,
         /// Pointer to the eq implementation of the type
         eq_fn: EqFn,
+    },
+
+    /// Hash a value with a Rust clone function
+    Hash {
+        hasher: Operand,
+        val: Operand,
+        /// Pointer to the hash implementation of the type
+        hash_fn: HashFn,
     },
 
     /// Drop a value

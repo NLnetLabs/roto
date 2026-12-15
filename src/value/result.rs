@@ -2,7 +2,7 @@
 ///
 /// This type cannot make use of niches because it uses the C-representation.
 #[repr(u8)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, PartialOrd, Ord)]
 pub enum RotoResult<T, E> {
     // WARNING: Roto relies on the order of these variants.
     Ok(T),
