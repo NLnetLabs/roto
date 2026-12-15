@@ -1529,7 +1529,7 @@ mod tests {
 
         impl Hash for Counter {
             fn hash<H: std::hash::Hasher>(&self, _h: &mut H) {
-                todo!()
+                unreachable!("we don't need this for this test")
             }
         }
 
