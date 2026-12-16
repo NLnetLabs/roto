@@ -1081,17 +1081,27 @@ impl ProbeSequence {
 }
 
 fn compute_capacity(required: usize) -> usize {
+    // For 0, we don't need an allocation.
     if required == 0 {
         return 0;
     }
 
-    // We allocate more space than required
-    let required = required + required / 3;
+    // For probing to halt, there need to be empty slots, so
+    // under 4 and under 8 items should have at least 1 empty
+    // slot.
+    if required < 4 {
+        return 4;
+    }
 
-    // The unwrap is intentional here. There's not much we can do except
-    // panic when this overflows.
-    let next_power_of_two = required.checked_next_power_of_two().unwrap();
-    Ord::max(next_power_of_two, required)
+    if required < 8 {
+        return 8;
+    }
+
+    // We allocate more space than required by a small margin.
+    // This ratio is adapted from hashbrown.
+    let required = required.checked_mul(8).unwrap() / 7;
+
+    required.next_power_of_two()
 }
 
 /// # Safety
@@ -1159,6 +1169,14 @@ mod tests {
     }
 
     #[test]
+    fn get_one() {
+        let mut m = Map::<u64, u64>::new();
+        m.insert(10, 20);
+        assert_eq!(m.get(10), Some(20));
+        assert_eq!(m.get(11), None);
+    }
+
+    #[test]
     fn insert_some_stuff() {
         let mut m = Map::<u64, u64>::new();
         m.insert(10, 20);
@@ -1172,6 +1190,16 @@ mod tests {
         assert!(m.contains(11));
         assert!(m.contains(12));
         assert!(!m.contains(13));
+    }
+
+    #[test]
+    fn insert_many() {
+        let mut m = Map::<u64, u64>::new();
+        for x in 0..10_000 {
+            m.insert(x, x * 2);
+        }
+
+        assert_eq!(m.get(9009), Some(9009 * 2));
     }
 
     #[test]
