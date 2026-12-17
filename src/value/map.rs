@@ -58,6 +58,7 @@
 use std::{
     alloc::{Layout, handle_alloc_error},
     hash::{BuildHasher, DefaultHasher, Hash, Hasher, RandomState},
+    ops::BitXor,
     ptr::NonNull,
     sync::{Arc, Mutex},
 };
@@ -308,15 +309,12 @@ impl ErasedMap {
         //
         //  - Create a new hasher `DefaultHasher::new()`.
         //  - Use that hasher to hash the key-value pairs.
-        //  - Store those in a `Vec`
-        //  - Sort that `Vec`.
-        //  - Write all those hashes into `h`.
-        //
-        // This is cursed and slow, but the best we can do.
+        //  - XOR all those hashes together
+        //  - And then write that hash into `h`.
 
         let this = self.0.lock().unwrap();
 
-        let mut hashes = Vec::new();
+        let mut combined_hash: u64 = 0;
         for i in 0..this.cursor {
             // TODO: skip tombstone
 
@@ -351,14 +349,10 @@ impl ErasedMap {
                 )
             };
 
-            hashes.push(hasher.finish());
+            combined_hash = combined_hash.bitxor(hasher.finish());
         }
 
-        hashes.sort();
-
-        for hash in hashes {
-            hash.hash(h);
-        }
+        combined_hash.hash(h);
     }
 }
 
