@@ -12,7 +12,10 @@ use crate::{
         DynVal, ErasedList, List, RotoString, StringBuf, StringBytes,
         StringChars, StringLines, VTable, Val,
         list::ffi::{list_get, list_remove},
-        map::{ErasedMap, ffi::map_get},
+        map::{
+            ErasedMap,
+            ffi::{map_get, map_remove},
+        },
     },
 };
 
@@ -923,6 +926,19 @@ pub fn built_ins() -> Library {
                 unsafe { map_get(out.ptr.cast(), self_, key_ptr) }
             }
 
+            /// Get a value from the map.
+            ///
+            /// This function returns `None` if the key is not in the map.
+            #[sig = "fn[K, V](Map[K, V], K) -> V?"]
+            fn remove(out: OutPtr<DynVal>, self_: Self, key: DynVal) {
+                // SAFETY: Roto ensures we don't get a null value
+                let key_ptr = unsafe { NonNull::new_unchecked(key.0) };
+
+                // SAFETY: Roto ensures that the return type of this function
+                // matches the element type of the list.
+                unsafe { map_remove(out.ptr.cast(), self_, key_ptr) }
+            }
+
             /// Returns whether the map contains a certain key.
             #[sig = "fn[K, V](Map[K, V], K) -> bool"]
             fn contains(self, key: DynVal) -> bool {
@@ -932,6 +948,24 @@ pub fn built_ins() -> Library {
                 // SAFETY: Roto ensures that `key` is valid and we give
                 // ownership over it.
                 unsafe { self.contains(key_ptr) }
+            }
+
+            /// Removes all elements from a map.
+            #[sig = "fn[K, V](Map[K, V])"]
+            fn clear(self) {
+                self.clear()
+            }
+
+            /// Returns the number of items in the map.
+            #[sig = "fn[K, V](Map[K, V]) -> u64"]
+            fn len(self) -> u64 {
+                self.len() as u64
+            }
+
+            /// Returns the capacity of the current allocation of this map.
+            #[sig = "fn[K, V](Map[K, V]) -> u64"]
+            fn capacity(self) -> u64 {
+                self.capacity() as u64
             }
         }
     }

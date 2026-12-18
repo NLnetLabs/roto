@@ -6973,3 +6973,93 @@ fn map_with_map_key() {
 
     assert_eq!(f.call(), Some(3));
 }
+
+#[test]
+fn map_clear_str() {
+    let s = src!(
+        r#"
+        fn main() -> Map[String, i32] {
+            let map = Map.new();
+            for x in [1,2,3,4] {
+                map.clear();
+                map.insert("A", x);
+                if x < 4 {
+                    map.insert("B", x);
+                }
+            }
+            map
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg
+        .get_function::<fn() -> Map<RotoString, i32>>("main")
+        .unwrap();
+
+    let map = f.call();
+    assert_eq!(map.get("A".into()), Some(4));
+    assert_eq!(map.get("B".into()), None);
+}
+
+#[test]
+fn map_remove_str() {
+    let s = src!(
+        r#"
+        fn main() -> i32? {
+            let map = Map.new();
+            map.insert("A", 20);
+            map.insert("B", 30);
+            Some(map.remove("A")? + map.remove("B")?)
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> Option<i32>>("main").unwrap();
+
+    assert_eq!(f.call(), Some(50));
+}
+
+#[test]
+fn map_compaction() {
+    let s = src!(
+        r#"
+        fn main() -> bool {
+            let map = Map.new();
+
+            // Add 20 elements
+            let x = 0i32;
+            while x < 20 {
+                map.insert(x.to_string(), x.to_string());
+                x += 1;
+            }
+
+            let capacity1 = map.capacity();
+
+            // Remove 10 elements
+            let y = 0i32;
+            while y < 20 {
+                map.remove(y.to_string());
+                y += 2;
+            }
+
+            // Add 10 new elements
+            let z = 20i32;
+            while z < 30 {
+                map.insert(z.to_string(), z.to_string());
+                z += 1;
+            }
+
+            let capacity2 = map.capacity();
+
+            capacity1 == capacity2
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> bool>("main").unwrap();
+
+    assert!(f.call());
+}

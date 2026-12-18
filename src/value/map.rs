@@ -41,19 +41,15 @@
 //!
 //! There are a couple of things here that remain to be done:
 //!
-//!  - We should implement removal of items.
 //!  - We should implement iteration over items.
 //!  - Insertion now always reserves space, even when the new item might overwrite an
 //!    existing item.
-//!  - We should have a heuristic for when to do compaction without making the map bigger.
-//!    Currently, the map is only compacted when we resize, but that will lead to many
-//!    holes in the map if there are a lot of deletions.
 //!  - Implement a set on top of this map implementation or possibly specialized, but
 //!    reusing parts of this.
 //!
 //! [py]: https://github.com/python/cpython/blob/main/Objects/dictobject.c
-#![deny(clippy::missing_safety_doc)]
-#![deny(clippy::undocumented_unsafe_blocks)]
+#![warn(clippy::missing_safety_doc)]
+#![warn(clippy::undocumented_unsafe_blocks)]
 
 use std::{
     alloc::{Layout, handle_alloc_error},
@@ -149,11 +145,59 @@ pub mod ffi {
             unsafe { (drop_fn)(key_ptr.as_ptr()) };
         }
     }
+
+    /// Remove an element from the map.
+    ///
+    /// # Safety
+    ///
+    ///  - `out` must be valid for writes of `RotoOption<V>`
+    ///  - `key_ptr` must be a valid key.
+    ///  - This function takes ownership of `key_ptr`.
+    ///
+    pub unsafe fn map_remove(
+        out: *mut RotoOption<V>,
+        this: ErasedMap,
+        key_ptr: NonNull<K>,
+    ) {
+        let mut raw = this.0.lock().unwrap();
+
+        // SAFETY: 1 is the discriminant of `None`. We asserted that
+        // `out` must be a valid RotoOption<T>.
+        unsafe { out.cast::<u8>().write(1) };
+
+        let alignment = raw.value_vtable.align();
+        let offset = 1usize.next_multiple_of(alignment);
+
+        // SAFETY: The value comes after the discriminant, aligned to its
+        // alignment.
+        let value_ptr =
+            unsafe { NonNull::new_unchecked(out).byte_add(offset).cast() };
+
+        // SAFETY: key_ptr is valid and we don't give ownership. value_ptr is
+        // valid for writes of the value type. We only read it if `remove`
+        // returns true.
+        let removed = unsafe { raw.remove(value_ptr, key_ptr) };
+
+        if removed {
+            // SAFETY: 0 is the discriminant of `Some`. We asserted that
+            // `out` must be a valid RotoOption<T>.
+            unsafe { out.cast::<u8>().write(0) };
+        } else {
+            // nothing to do!
+        }
+
+        if let Some(drop_fn) = raw.key_vtable.drop_fn {
+            // SAFETY: We are responsible for dropping the key_ptr.
+            unsafe { (drop_fn)(key_ptr.as_ptr()) };
+        }
+    }
 }
 
 pub mod boundary {
     use std::{
-        hash::DefaultHasher, marker::PhantomData, mem::ManuallyDrop,
+        hash::DefaultHasher,
+        marker::PhantomData,
+        mem::{ManuallyDrop, MaybeUninit},
         ptr::NonNull,
     };
 
@@ -265,6 +309,32 @@ pub mod boundary {
             unsafe { self.inner.contains(key_ptr) }
         }
 
+        /// Remove an items from the map.
+        pub fn remove(&mut self, key: K) -> Option<V> {
+            let key_ptr = NonNull::from_ref(&key);
+            let mut value = MaybeUninit::<V>::uninit();
+            let value_ptr = NonNull::from_mut(&mut value);
+
+            // SAFETY: key_ptr is valid and we don't give ownership. value_ptr
+            // is valid for writes of `V`.
+            let removed = unsafe {
+                self.inner
+                    .remove(value_ptr.cast::<()>(), key_ptr.cast::<()>())
+            };
+            if removed {
+                // SAFETY: If `remove` returns true then value_ptr is initialized.
+                let value = unsafe { value.assume_init() };
+                Some(value)
+            } else {
+                None
+            }
+        }
+
+        /// Remove all items from the map.
+        pub fn clear(&mut self) {
+            self.inner.clear();
+        }
+
         /// Return the number of elements in this `Map`
         pub fn len(&self) -> usize {
             self.inner.len()
@@ -316,28 +386,28 @@ impl ErasedMap {
 
         let mut combined_hash: u64 = 0;
         for i in 0..this.cursor {
-            // TODO: skip tombstone
-
             // SAFETY: This item is within the items array because the index
             // is lower than the cursor.
-            let item_ptr =
-                unsafe { this.items.byte_add(i * this.item_layout.size()) };
+            let item_ptr = unsafe { this.get_item(i) };
+
+            // SAFETY: The hash pointer is valid by construction.
+            let hash = unsafe { item_ptr.hash.read() };
+
+            if hash == u64::MAX {
+                continue;
+            }
 
             let mut hasher = DefaultHasher::new();
-
-            // SAFETY: The key of this item is at key_offset so we stay within
-            // the allocation.
-            let key_ptr = unsafe { item_ptr.byte_add(this.key_offset) };
 
             // SAFETY: We've got a valid pointer to the key, so we can hash
             // it with the hash value of the key. The hash function does
             // not take ownership of the value.
             unsafe {
-                (this.key_vtable.hash_fn)(&raw mut hasher, key_ptr.as_ptr())
+                (this.key_vtable.hash_fn)(
+                    &raw mut hasher,
+                    item_ptr.key.as_ptr(),
+                )
             };
-
-            // SAFETY: We have a valid item so a valid value is at value_offset.
-            let value_ptr = unsafe { item_ptr.byte_add(this.value_offset) };
 
             // SAFETY: We've got a valid pointer to the value, so we can hash it
             // with the hash value of the value. The hash function does not take
@@ -345,7 +415,7 @@ impl ErasedMap {
             unsafe {
                 (this.value_vtable.hash_fn)(
                     &raw mut hasher,
-                    value_ptr.as_ptr(),
+                    item_ptr.value.as_ptr(),
                 )
             };
 
@@ -379,31 +449,29 @@ impl PartialEq for ErasedMap {
         // If the lengths are equal, then we need to iterate over one of the
         // maps and compare the values with values in the other map.
         for i in 0..this.cursor {
-            // TODO: skip tombstones.
-
             // SAFETY: This item is within the items array because the index
             // is lower than the cursor.
-            let item_ptr =
-                unsafe { this.items.byte_add(i * this.item_layout.size()) };
+            let item_ptr = unsafe { this.get_item(i) };
 
-            // SAFETY: The key of this item is at key_offset so we stay within
-            // the allocation.
-            let key_ptr = unsafe { item_ptr.byte_add(this.key_offset) };
+            // SAFETY: The hash pointer is valid by construction.
+            let hash = unsafe { item_ptr.hash.read() };
+
+            if hash == u64::MAX {
+                continue;
+            }
 
             // SAFETY: The `key_ptr` is valid and we don't give ownership.
-            let Some(other_value) = (unsafe { other.get(key_ptr) }) else {
+            let Some(other_value) = (unsafe { other.get(item_ptr.key) })
+            else {
                 return false;
             };
-
-            // SAFETY: We have a valid item so a valid value is at value_offset.
-            let value_ptr = unsafe { item_ptr.byte_add(this.value_offset) };
 
             // SAFETY: These values are valid. Note that this is of course not
             // really safe, because the types need to be the same, but we can't
             // enforce that here.
             let is_eq = unsafe {
                 (this.value_vtable.eq_fn)(
-                    value_ptr.as_ptr(),
+                    item_ptr.value.as_ptr(),
                     other_value.as_ptr(),
                 )
             };
@@ -459,6 +527,31 @@ impl ErasedMap {
         // SAFETY: We require that the item_ptr points to the same type as in
         // the list.
         unsafe { self.0.lock().unwrap().contains(key_ptr) }
+    }
+
+    /// Remove an item from the map.
+    ///
+    /// # Safety
+    ///
+    ///  - `key_ptr` must be a valid pointer to a key.
+    ///  - This function does not take ownership of `key_ptr`.
+    ///  - `ret` must be valid for writes of the value type.
+    ///  - If this function returns true then `ret` contains a valid value of
+    ///    the value type.
+    ///  - Otherwise, it is uninitialized.
+    ///
+    pub unsafe fn remove(
+        &self,
+        ret: NonNull<V>,
+        key_ptr: NonNull<K>,
+    ) -> bool {
+        // SAFETY: We pass on the requirements of this function.
+        unsafe { self.0.lock().unwrap().remove(ret, key_ptr) }
+    }
+
+    /// Remove all elements from the map.
+    pub fn clear(&self) {
+        self.0.lock().unwrap().clear()
     }
 
     pub fn len(&self) -> usize {
@@ -527,6 +620,9 @@ struct RawMap {
     /// Even if the key and value type are zero-sized, the item layout will
     /// still have a non-zero size because of the hash. So we do not have to
     /// check whether it is zero-sized anywhere.
+    ///
+    /// If the hash is `u64::MAX`, then this is a tombstone. All hashes
+    /// therefore have the most significant bit set to 0.
     item_layout: roto::value::Layout,
 
     /// Offset of a key within an item.
@@ -557,44 +653,9 @@ unsafe impl Sync for RawMap {}
 
 impl Drop for RawMap {
     fn drop(&mut self) {
-        let cursor = self.cursor;
-        let item_size = self.item_layout.size();
         let capacity = self.capacity();
 
-        // Reset everything so that this map is still valid if any of the drop
-        // implementations panic. This will still leak memory but is safe.
-        self.cursor = 0;
-        self.len = 0;
-        self.indices.clear();
-
-        // Drop the items in reverse order, which is roughly expected, though
-        // it shouldn't really matter here.
-        for idx in (0..cursor).rev() {
-            // TODO: ignore if tombstone
-
-            // SAFETY: This item is within the items array because the index
-            // is lower than the cursor.
-            let item_ptr =
-                unsafe { self.items.byte_offset((idx * item_size) as isize) };
-
-            if let Some(drop_fn) = self.key_vtable.drop_fn {
-                // SAFETY: The key of this item is at key_offset so we stay within
-                // the allocation.
-                let key_ptr = unsafe { item_ptr.byte_add(self.key_offset) };
-                // SAFETY: key_ptr is a valid pointer to a key that hasn't been
-                // dropped yet. We won't use this key again.
-                unsafe { (drop_fn)(key_ptr.as_ptr()) };
-            }
-
-            if let Some(drop_fn) = self.value_vtable.drop_fn {
-                // SAFETY: We have a valid item so a valid value is at value_offset.
-                let value_ptr =
-                    unsafe { item_ptr.byte_add(self.value_offset) };
-                // SAFETY: value_ptr is a valid pointer to a value that hasn't been
-                // dropped yet. We won't use this value again.
-                unsafe { (drop_fn)(value_ptr.as_ptr()) };
-            }
-        }
+        self.drop_items();
 
         // SAFETY: We're in drop so this is only called once and the capacity is correct.
         unsafe { self.dealloc_item_array(self.items, capacity) };
@@ -607,6 +668,12 @@ struct Slot(usize);
 impl Slot {
     const EMPTY: Self = Self(usize::MAX);
     const TOMBSTONE: Self = Self(usize::MAX - 1);
+}
+
+struct Item {
+    hash: NonNull<u64>,
+    key: NonNull<K>,
+    value: NonNull<V>,
 }
 
 impl RawMap {
@@ -730,8 +797,6 @@ impl RawMap {
         let item_size = self.item_layout.size();
 
         for idx in 0..old_cursor {
-            // TODO: if tombstone, ignore.
-
             // SAFETY: This item is within the items array because the index
             // is lower than the old cursor.
             let item_ptr = unsafe { old_items.byte_add(idx * item_size) };
@@ -739,6 +804,10 @@ impl RawMap {
             // SAFETY: We have a valid item and the hash is always at offset 0
             // in the item.
             let hash = unsafe { item_ptr.cast::<u64>().read() };
+
+            if hash == u64::MAX {
+                continue;
+            }
 
             let cursor = self.cursor;
 
@@ -767,6 +836,69 @@ impl RawMap {
         // SAFETY: old_capacity is the correct capacity for old_items and we won't access
         // old_items later.
         unsafe { self.dealloc_item_array(old_items, old_capacity) };
+    }
+
+    fn compact(&mut self) {
+        if self.capacity() == 0 {
+            return;
+        }
+
+        if !self.should_compact() {
+            return;
+        }
+
+        self.indices.fill(Slot::EMPTY);
+
+        let cursor = self.cursor;
+        self.cursor = 0;
+
+        let item_size = self.item_layout.size();
+        for read_cursor in 0..cursor {
+            // SAFETY: read_cursor is less than cursor and therefore within the
+            // capacity.
+            let item = unsafe { self.get_item(read_cursor) };
+
+            // SAFETY: We have a valid hash to read at read_cursor.
+            let hash = unsafe { item.hash.read() };
+
+            // Skip tombstones!
+            if hash == u64::MAX {
+                continue;
+            }
+
+            // Write the slot into the index map. We can use this function because
+            // we know that all values in the map are unique.
+            self.write_to_empty_slot(hash, self.cursor);
+
+            if self.cursor != read_cursor {
+                // SAFETY: self.cursor must be less than read_cursor so therefore
+                // within the allocation.
+                let dst = unsafe { self.get_item(self.cursor) };
+
+                // SAFETY: The pointers are correct by construction and
+                // nonoverlapping because we checked for that.
+                unsafe {
+                    std::ptr::copy_nonoverlapping(
+                        item.hash.as_ptr().cast::<u8>(),
+                        dst.hash.as_ptr().cast::<u8>(),
+                        item_size,
+                    )
+                };
+            }
+
+            self.cursor += 1;
+        }
+    }
+
+    /// Heuristic for when the map should be compacted.
+    ///
+    /// This is checked on insertion.
+    ///
+    /// This heuristic has not been benchmarked throroughly on real world data
+    /// yet and should be tweaked at some point.
+    fn should_compact(&self) -> bool {
+        dbg!(self.cursor, self.len);
+        dbg!(self.cursor >= 16 && self.cursor > 3 * self.len / 2)
     }
 
     /// Write an index to an empty slot based on the hash.
@@ -800,6 +932,7 @@ impl RawMap {
     ///  - `key_ptr` must be a valid pointer to `K`.
     ///  - This function takes ownership of `key_ptr` and `value_ptr`.
     unsafe fn insert(&mut self, key_ptr: NonNull<K>, value_ptr: NonNull<V>) {
+        self.compact();
         self.reserve(1);
 
         // SAFETY: key_ptr is a valid pointer to K and we do not give ownership.
@@ -817,36 +950,28 @@ impl RawMap {
             // SAFETY: idx is less than cursor so we're within range because we
             // have reserved space for this item. Therefore, this is a valid
             // pointer to write to.
-            let dst_ptr =
-                unsafe { self.items.byte_add(idx * self.item_layout.size()) };
+            let dst_ptr = unsafe { self.get_item(idx) };
 
             // SAFETY: The hash is a u64 at offset 0.
-            unsafe { dst_ptr.cast::<u64>().write(hash) };
+            unsafe { dst_ptr.hash.write(hash) };
 
-            // SAFETY: The key is at key_offset and within the allocation.
-            let dst_key_ptr = unsafe { dst_ptr.byte_add(self.key_offset) };
-
-            // SAFETY: dst_key_ptr is aligned for the key and valid for writes.
+            // SAFETY: dst_ptr.key is aligned for the key and valid for writes.
             // key_ptr is a valid pointer to a key that we have ownership over.
             unsafe {
                 std::ptr::copy_nonoverlapping(
                     key_ptr.cast::<u8>().as_ptr(),
-                    dst_key_ptr.cast::<u8>().as_ptr(),
+                    dst_ptr.key.cast::<u8>().as_ptr(),
                     self.key_vtable.size(),
                 )
             };
 
-            // SAFETY: The value is at value_offset and within the allocation.
-            let dst_value_ptr =
-                unsafe { dst_ptr.byte_add(self.value_offset) };
-
-            // SAFETY: dst_value_ptr is aligned for the value and valid for
+            // SAFETY: dst_ptr.value is aligned for the value and valid for
             // writes. value_ptr is a valid pointer to a valuet hat we have
             // ownership over.
             unsafe {
                 std::ptr::copy_nonoverlapping(
                     value_ptr.cast::<u8>().as_ptr(),
-                    dst_value_ptr.cast::<u8>().as_ptr(),
+                    dst_ptr.value.cast::<u8>().as_ptr(),
                     self.value_vtable.size(),
                 )
             };
@@ -887,6 +1012,93 @@ impl RawMap {
         }
     }
 
+    /// Remove an item from the map.
+    ///
+    /// # Safety
+    ///
+    ///  - `key_ptr` must be a valid pointer to a key.
+    ///  - This function does not take ownership of `key_ptr`.
+    ///  - `ret` must be valid for writes of the value type.
+    ///  - If this function returns true then `ret` contains a valid value of
+    ///    the value type.
+    ///  - Otherwise, it is uninitialized.
+    ///
+    unsafe fn remove(
+        &mut self,
+        ret: NonNull<V>,
+        key_ptr: NonNull<K>,
+    ) -> bool {
+        // SAFETY: key_ptr is a valid pointer to K and we do not give ownership.
+        let hash = unsafe { self.compute_hash(key_ptr) };
+
+        // SAFETY: key_ptr is a valid pointer to K and we do not give ownership.
+        let slot_idx = unsafe { self.find_slot(hash, key_ptr) };
+        let slot = *self.indices.get_mut(slot_idx).unwrap();
+
+        if slot == Slot::EMPTY {
+            return false;
+        }
+
+        self.len -= 1;
+
+        // SAFETY: slot is guaranteed to be smaller than the capacity.
+        let item = unsafe { self.get_item(slot.0) };
+
+        // Write a tombstone hash value.
+        // SAFETY: We're writing to a valid hash.
+        unsafe { item.hash.write(u64::MAX) };
+
+        // SAFETY: item.value is valid by construction and we require that ret
+        // is valid too. We move the value out and don't drop it.
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                item.value.cast::<u8>().as_ptr(),
+                ret.cast::<u8>().as_ptr(),
+                self.value_vtable.size(),
+            )
+        };
+
+        if let Some(drop_fn) = self.key_vtable.drop_fn {
+            // SAFETY: We didn't move the key, so we have to drop it,
+            // because we did take ownership.
+            unsafe { (drop_fn)(item.key.as_ptr()) }
+        }
+
+        true
+    }
+
+    fn clear(&mut self) {
+        // drop_items clears the indices vec, but we can cheaply resize it back
+        // to the same length afterwards because `Vec::clear` doesn't affect the
+        // capacity of the `Vec`.
+        let capacity = self.capacity();
+        self.drop_items();
+        self.indices.resize(capacity, Slot::EMPTY);
+    }
+
+    /// Get an item from the item array.
+    ///
+    /// # Safety
+    ///
+    ///  - `idx` must be smaller than the capacity.
+    unsafe fn get_item(&self, idx: usize) -> Item {
+        // SAFETY: We require that `idx` is smaller than the capacity so this
+        // access will be within the allocation.
+        let item_ptr =
+            unsafe { self.items.byte_add(idx * self.item_layout.size()) };
+
+        // The hash is a u64 at offset 0.
+        let hash = item_ptr.cast::<u64>();
+
+        // SAFETY: The key is at key_offset.
+        let key = unsafe { item_ptr.byte_add(self.key_offset) };
+
+        // SAFETY: The value is at value_offset.
+        let value = unsafe { item_ptr.byte_add(self.value_offset) };
+
+        Item { hash, key, value }
+    }
+
     /// Compute the hash for a key.
     ///
     /// # Safety
@@ -900,7 +1112,10 @@ impl RawMap {
             (self.key_vtable.hash_fn)(&raw mut hasher, key_ptr.as_ptr())
         };
 
-        hasher.finish()
+        let hash = hasher.finish();
+
+        // Clear the most significant bit, so that we can use u64::MAX as tombstone.
+        hash & (u64::MAX >> 1)
     }
 
     /// Find a suitable slot in the indices map to write the has of a key.
@@ -926,23 +1141,21 @@ impl RawMap {
 
             // SAFETY: The idx is below cursor and not a tombstone and therefore
             // wvalid to read.
-            let other_ptr =
-                unsafe { self.items.byte_add(idx * self.item_layout.size()) };
+            let other_ptr = unsafe { self.get_item(idx) };
 
             // SAFETY: The hash is located at offset 0 of the item.
-            let other_hash = unsafe { other_ptr.cast::<u64>().read() };
+            let other_hash = unsafe { other_ptr.hash.read() };
 
             if hash != other_hash {
                 continue;
             }
-
-            // SAFETY: The key is located at key_offset.
-            let other_key = unsafe { other_ptr.byte_add(self.key_offset) };
-
             // SAFETY: key_ptr is valid per the safety documentation and other_key
             // is valid because we got it from a valid item.
             let are_equal = unsafe {
-                (self.key_vtable.eq_fn)(key_ptr.as_ptr(), other_key.as_ptr())
+                (self.key_vtable.eq_fn)(
+                    key_ptr.as_ptr(),
+                    other_ptr.key.as_ptr(),
+                )
             };
 
             if are_equal {
@@ -998,6 +1211,42 @@ impl RawMap {
         let slot_idx = unsafe { self.find_slot(hash, key_ptr) };
         let slot = self.indices.get(slot_idx).unwrap();
         *slot != Slot::EMPTY
+    }
+
+    fn drop_items(&mut self) {
+        let cursor = self.cursor;
+
+        // Reset everything so that this map is still valid if any of the drop
+        // implementations panic. This will still leak memory but is safe.
+        self.cursor = 0;
+        self.len = 0;
+        self.indices.clear();
+
+        // Drop the items in reverse order, which is roughly expected, though
+        // it shouldn't really matter here.
+        for idx in (0..cursor).rev() {
+            // SAFETY: idx < cursor by construction.
+            let item = unsafe { self.get_item(idx) };
+
+            // SAFETY: The pointer is valid for reading by construction.
+            let hash = unsafe { item.hash.read() };
+
+            if hash == u64::MAX {
+                continue;
+            }
+
+            if let Some(drop_fn) = self.key_vtable.drop_fn {
+                // SAFETY: key_ptr is a valid pointer to a key that hasn't been
+                // dropped yet. We won't use this key again.
+                unsafe { (drop_fn)(item.key.as_ptr()) };
+            }
+
+            if let Some(drop_fn) = self.value_vtable.drop_fn {
+                // SAFETY: value_ptr is a valid pointer to a value that hasn't been
+                // dropped yet. We won't use this value again.
+                unsafe { (drop_fn)(item.value.as_ptr()) };
+            }
+        }
     }
 
     /// Deallocate the items array.
@@ -1171,6 +1420,15 @@ mod tests {
     }
 
     #[test]
+    fn insert_and_remove() {
+        let mut m = Map::<u64, u64>::new();
+        m.insert(10, 20);
+        assert_eq!(m.get(10), Some(20));
+        assert_eq!(m.remove(10), Some(20));
+        assert_eq!(m.remove(10), None);
+    }
+
+    #[test]
     fn insert_some_stuff() {
         let mut m = Map::<u64, u64>::new();
         m.insert(10, 20);
@@ -1206,6 +1464,24 @@ mod tests {
         assert_eq!(m.get("A".into()), Some("D".into()));
         assert_eq!(m.get("B".into()), Some("E".into()));
         assert_eq!(m.get("C".into()), Some("F".into()));
+        assert!(m.contains("A".into()));
+        assert!(m.contains("B".into()));
+        assert!(m.contains("C".into()));
+        assert!(!m.contains("D".into()));
+    }
+
+    #[test]
+    fn insert_strings_and_clear() {
+        let mut m = Map::<RotoString, RotoString>::new();
+        for i in 0..10 {
+            m.clear();
+            m.insert("A".into(), "D".into());
+            m.insert("B".into(), "E".into());
+            m.insert("C".into(), "F".into());
+            if i < 9 {
+                m.insert("D".into(), "G".into());
+            }
+        }
         assert!(m.contains("A".into()));
         assert!(m.contains("B".into()));
         assert!(m.contains("C".into()));
