@@ -70,6 +70,12 @@ impl Load for FileTree {
     }
 }
 
+impl Load for Package {
+    fn load(self) -> Result<Package, LoadError> {
+        Ok(self)
+    }
+}
+
 /// A definition of a Roto package, ready to be compiled.
 #[derive(Clone)]
 pub struct Package {
