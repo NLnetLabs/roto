@@ -82,8 +82,6 @@ we've summarized some important missing features here.
   ([#190](https://codeberg.org/NLnetLabs/roto/issues/190))
 - Functions are not yet first-class, meaning that they cannot be passed around
   as values. ([#122](https://codeberg.org/NLnetLabs/roto/issues/122))
-- Roto does not have maps/dictionaries yet.
-  ([#345](https://codeberg.org/NLnetLabs/roto/issues/345))
 
 ## Memory safety
 
