@@ -49,9 +49,30 @@ impl Load for &Path {
     }
 }
 
+impl<'a> Load for Source<'a> {
+    fn load(self) -> Result<Package, LoadError> {
+        FileTree {
+            files: vec![SourceFile {
+                name: "<source>".into(),
+                module_name: "pkg".into(),
+                contents: self.0.into(),
+                location_offset: 0,
+                children: Vec::new(),
+            }],
+        }
+        .load()
+    }
+}
+
 impl Load for FileTree {
     fn load(self) -> Result<Package, LoadError> {
         Ok(Package::new(&self.files[0].module_name.clone(), self))
+    }
+}
+
+impl Load for Package {
+    fn load(self) -> Result<Package, LoadError> {
+        Ok(self)
     }
 }
 
@@ -177,6 +198,9 @@ impl SourceFile {
         })
     }
 }
+
+/// Inline source code
+pub struct Source<'s>(pub &'s str);
 
 /// A set of files loaded and ready to be parsed
 #[derive(Clone, Debug)]
