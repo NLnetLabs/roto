@@ -894,7 +894,7 @@ impl RawMap {
     ///
     /// This is checked on insertion.
     ///
-    /// This heuristic has not been benchmarked throroughly on real world data
+    /// This heuristic has not been benchmarked thoroughly on real world data
     /// yet and should be tweaked at some point.
     fn should_compact(&self) -> bool {
         dbg!(self.cursor, self.len);
