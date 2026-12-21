@@ -10,8 +10,9 @@ import re
 class desc_roto_type(addnodes.desc_sig_element):
     classes = ["sig-type"]
 
+
 def add_type(node, ty):
-    ty = re.split(r'(\W+)', ty)
+    ty = re.split(r'(\W\s*)', ty)
     for elem in ty:
         if not elem:
             continue
@@ -29,14 +30,34 @@ def add_type(node, ty):
                 reftarget=elem,
             )
 
+
+def split_comma(s):
+    s = re.split(r'(\W\s*)', s)
+    level = 0
+    current = ""
+    for elem in s:
+        if elem == "[":
+            level += 1
+        if elem == "]":
+            level -= 1
+        if elem == ", " and level == 0:
+            yield current.strip()
+            current = ""
+            continue
+        current += elem
+
+    if current.strip():
+        yield current.strip()
+
+
 class RotoFunctionLike(ObjectDescription):
     """Generic Roto function-like object that we don't register into the domain"""
-    
+
     class_name = ""
 
     def handle_signature(self, sig, signode):
         """Append the nodes for the sig into the signode"""
- 
+
         if '.' in sig:
             receiver, _, sig = sig.partition('.')
         else:
@@ -44,12 +65,12 @@ class RotoFunctionLike(ObjectDescription):
 
         name, _, rest = sig.partition('(')
         params, _, ret = rest.partition(')')
-        
+
         sig_param_list = addnodes.desc_parameterlist()
-        for param in params.split(','):
+        for param in split_comma(params):
             if not param:
                 continue
-            param_name, _, ty = param.partition(': ') 
+            param_name, _, ty = param.partition(': ')
             sig_param = addnodes.desc_parameter()
             sig_param += addnodes.desc_sig_element(text=param_name)
             sig_param += addnodes.desc_sig_punctuation(text=':')
@@ -57,12 +78,12 @@ class RotoFunctionLike(ObjectDescription):
             add_type(sig_param, ty)
             sig_param_list += sig_param
 
-        signode += addnodes.desc_annotation(text=self.class_name)    
+        signode += addnodes.desc_annotation(text=self.class_name)
         signode += addnodes.desc_name(text=name)
         signode += addnodes.desc_sig_punctuation('(')
         signode += sig_param_list
         signode += addnodes.desc_sig_punctuation(')')
-        
+
         ret = ret.strip().removeprefix('->').strip()
         if ret:
             sig_ret = addnodes.desc_returns()
@@ -72,7 +93,7 @@ class RotoFunctionLike(ObjectDescription):
         signode['path'] = sig
         signode['fullname'] = fullname = f"{receiver}.{name}"
         signode['name'] = name
-    
+
         return fullname
 
     def needs_arglist(self):
@@ -95,11 +116,11 @@ class RotoType(ObjectDescription):
         signode += addnodes.desc_annotation(text="type")
         signode += addnodes.desc_name(text=sig)
         return sig
-    
+
     # def _toc_entry_name(self, signode):
     #     text = signode.children[1].children[0]
     #     return str(text)
-    
+
     def add_target_and_index(self, name_cls, sig, signode):
         signode['ids'].append('roto' + '-' + sig)
 
