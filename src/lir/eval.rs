@@ -758,7 +758,25 @@ pub fn eval(
 
                 vars.insert(to.clone(), IrValue::Bool(res));
             }
-            Instruction::Hash { .. } => todo!(),
+            Instruction::Hash {
+                hasher,
+                val,
+                hash_fn,
+            } => {
+                let &IrValue::Pointer(hasher) = eval_operand(&vars, hasher)
+                else {
+                    panic!()
+                };
+                let hasher = mem.get(hasher);
+
+                let &IrValue::Pointer(val) = eval_operand(&vars, val) else {
+                    panic!()
+                };
+                let val = mem.get(val);
+                unsafe {
+                    (hash_fn)(hasher as *mut std::hash::DefaultHasher, val)
+                };
+            }
             Instruction::InitString {
                 to,
                 string,

@@ -12,7 +12,7 @@ use crate::{
     pipeline::Blob,
     runtime::context::{NoCtx, OptCtx},
     source_file, src,
-    value::{List, RotoString, Val, Verdict},
+    value::{List, Map, RotoString, Val, Verdict},
 };
 use inetnum::{addr::Prefix, asn::Asn};
 
@@ -6864,4 +6864,202 @@ fn hash_tests() {
     let s = src!("fn main() -> u64 { std.hash(()) }");
     let f = compile(s).get_function::<fn() -> u64>("main").unwrap();
     assert_eq!(f.call(), hash(()));
+}
+
+#[test]
+fn map_insert() {
+    let s = src!(
+        r#"
+        fn main() -> Map[u32, u32] {
+            let map = Map.new();
+            map.insert(1, 10);
+            map.insert(2, 20);
+            map.insert(3, 30);
+            map.insert(2, 200);
+            map
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> Map<u32, u32>>("main").unwrap();
+
+    let map = f.call();
+    assert_eq!(map.get(1), Some(10));
+    assert_eq!(map.get(2), Some(200));
+    assert_eq!(map.get(3), Some(30));
+    assert_eq!(map.get(4), None);
+}
+
+#[test]
+fn map_insert_str() {
+    let s = src!(
+        r#"
+        fn main() -> Map[String, String] {
+            let map = Map.new();
+            map.insert("A", "a");
+            map.insert("B", "b");
+            map.insert("C", "c");
+            map.insert("B", "bbb");
+            map
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg
+        .get_function::<fn() -> Map<RotoString, RotoString>>("main")
+        .unwrap();
+
+    let map = f.call();
+    assert_eq!(map.get("A".into()), Some("a".into()));
+    assert_eq!(map.get("B".into()), Some("bbb".into()));
+    assert_eq!(map.get("C".into()), Some("c".into()));
+    assert_eq!(map.get("Z".into()), None);
+}
+
+#[test]
+fn map_insert_custom() {
+    let s = src!(
+        r#"
+        fn main(x: String) -> i32? {
+            let map = Map.new();
+            map.insert("A", { x: 1, y: 2 });
+            map.insert("B", { x: 3, y: 4 });
+            map.insert("C", { x: 5, y: 6 });
+            let rec = map.get(x)?;
+            Some(rec.x + rec.y)
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg
+        .get_function::<fn(RotoString) -> Option<i32>>("main")
+        .unwrap();
+
+    assert_eq!(f.call("A".into()), Some(3));
+    eprintln!();
+    assert_eq!(f.call("B".into()), Some(7));
+    eprintln!();
+    assert_eq!(f.call("C".into()), Some(11));
+    eprintln!();
+    assert_eq!(f.call("Z".into()), None);
+}
+
+#[test]
+fn map_with_map_key() {
+    let s = src!(
+        r#"
+        fn main() -> i32? {
+            let map1 = Map.new();
+            map1.insert("A", 1);
+            map1.insert("B", 2);
+
+            let map2 = Map.new();
+            map2.insert("B", 2);
+            map2.insert("A", 1);
+
+            let map_map = Map.new();
+            map_map.insert(map1, 3);
+
+            map_map.get(map2)
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> Option<i32>>("main").unwrap();
+
+    assert_eq!(f.call(), Some(3));
+}
+
+#[test]
+fn map_clear_str() {
+    let s = src!(
+        r#"
+        fn main() -> Map[String, i32] {
+            let map = Map.new();
+            for x in [1,2,3,4] {
+                map.clear();
+                map.insert("A", x);
+                if x < 4 {
+                    map.insert("B", x);
+                }
+            }
+            map
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg
+        .get_function::<fn() -> Map<RotoString, i32>>("main")
+        .unwrap();
+
+    let map = f.call();
+    assert_eq!(map.get("A".into()), Some(4));
+    assert_eq!(map.get("B".into()), None);
+}
+
+#[test]
+fn map_remove_str() {
+    let s = src!(
+        r#"
+        fn main() -> i32? {
+            let map = Map.new();
+            map.insert("A", 20);
+            map.insert("B", 30);
+            Some(map.remove("A")? + map.remove("B")?)
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> Option<i32>>("main").unwrap();
+
+    assert_eq!(f.call(), Some(50));
+}
+
+#[test]
+fn map_compaction() {
+    let s = src!(
+        r#"
+        fn main() -> bool {
+            let map = Map.new();
+
+            // Add 20 elements
+            let x = 0i32;
+            while x < 20 {
+                map.insert(x.to_string(), x.to_string());
+                x += 1;
+            }
+
+            let capacity1 = map.capacity();
+
+            // Remove 10 elements
+            let y = 0i32;
+            while y < 20 {
+                map.remove(y.to_string());
+                y += 2;
+            }
+
+            // Add 10 new elements
+            let z = 20i32;
+            while z < 30 {
+                map.insert(z.to_string(), z.to_string());
+                z += 1;
+            }
+
+            let capacity2 = map.capacity();
+
+            capacity1 == capacity2
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> bool>("main").unwrap();
+
+    assert!(f.call());
 }

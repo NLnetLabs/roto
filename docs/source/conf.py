@@ -112,10 +112,17 @@ html_theme = 'furo'
 html_css_files = ["css/nlnetlabs.css", "css/roto.css"]
 html_title = "Roto Manual"
 html_favicon = 'resources/icon.svg'
+
+repo = 'https://codeberg.org/NLnetLabs/roto'
+branch = os.environ.get('READTHEDOCS_GIT_IDENTIFIER', 'main')
+dir = 'docs/source'
+
 html_theme_options = {
-    'source_repository': 'https://codeberg.org/NLnetLabs/roto/',
-    'source_branch': os.environ.get('READTHEDOCS_GIT_IDENTIFIER', 'main'),
-    'source_directory': 'doc/manual/source/',
+    'source_directory': repo,
+    'source_view_link': f'{repo}/src/branch/{branch}/{dir}/{{filename}}',
+    'source_edit_link': f'{repo}/_edit/{branch}/{dir}/{{filename}}',
+    'source_branch': branch,
+    'source_directory': dir,
     'light_logo': 'logo_black.svg',
     'dark_logo': 'logo_white.svg',
     'light_css_variables': {

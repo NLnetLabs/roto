@@ -1,5 +1,10 @@
 use std::hash::DefaultHasher;
 
+use crate::{
+    runtime::{extern_clone, extern_drop, extern_eq, extern_hash},
+    value::Value,
+};
+
 /// A placeholder type alias representing the type parameter of the extern "C" functions
 type T = ();
 
@@ -48,6 +53,30 @@ pub struct VTable {
 }
 
 impl VTable {
+    pub fn of<T: Value>() -> Self
+    where
+        T::Transformed: PartialEq,
+    {
+        let drop_fn: Option<DropFn> =
+            std::mem::needs_drop::<T::Transformed>()
+                .then_some(extern_drop::<T::Transformed> as DropFn);
+
+        let clone_fn: Option<CloneFn> = Some(extern_clone::<T::Transformed>);
+
+        let eq_fn: EqFn = extern_eq::<T::Transformed>;
+
+        let hash_fn: HashFn = extern_hash::<T>;
+
+        VTable {
+            size: std::mem::size_of::<T>(),
+            align: std::mem::align_of::<T>(),
+            clone_fn,
+            drop_fn,
+            eq_fn,
+            hash_fn,
+        }
+    }
+
     pub fn new(
         size: usize,
         align: usize,
