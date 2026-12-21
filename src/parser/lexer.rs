@@ -28,6 +28,7 @@ pub struct Lexer<'a> {
 
 impl<'a> Lexer<'a> {
     /// Get the next token.
+    #[expect(clippy::should_implement_trait)]
     pub fn next(&mut self) -> Option<(Result<Token<'a>, ()>, Range<usize>)> {
         if let Some(t) = self.peeked.pop_front() {
             return Some(t);

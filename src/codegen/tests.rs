@@ -1944,7 +1944,7 @@ fn arc_type() {
 
     impl Hash for CloneDrop {
         fn hash<H>(&self, _hasher: &mut H) {
-            todo!()
+            unreachable!("not used in this test")
         }
     }
 

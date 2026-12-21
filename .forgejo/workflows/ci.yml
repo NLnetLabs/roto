@@ -31,7 +31,7 @@ jobs:
         uv run - make html
     - name: Check whether the docs are outdated
       run: git diff --exit-code
-  
+
   test:
     name: test (${{ matrix.rust }}, ${{ matrix.args }})
     runs-on: docker
@@ -123,7 +123,7 @@ jobs:
       with:
         toolchain: stable
         components: clippy
-    - run: cargo clippy --all ${{ matrix.args }}
+    - run: cargo clippy --all ${{ matrix.args }} --  -D warnings
 
   fmt:
     name: fmt

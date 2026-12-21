@@ -839,6 +839,8 @@ impl Validator for RotoValidator {
         }
 
         let mut spans = Spans::default();
+
+        #[expect(clippy::match_like_matches_macro)]
         match Parser::parse_repl_stmt(0, &mut spans, buffer) {
             Err(e) if matches!(e.kind, ParseErrorKind::EndOfInput) => false,
             _ => true,
