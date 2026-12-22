@@ -224,6 +224,9 @@ impl TypeInfo {
                     .collect();
                 Ty::Record(items)
             }
+            Type::Tuple(items) => {
+                Ty::Tuple(items.iter().map(|t| self.convert(t)).collect())
+            }
             Type::Unit => Ty::Unit,
             Type::Name(TypeName { name, arguments }) => {
                 let type_def = self.resolve_type_name(name);

@@ -1586,6 +1586,12 @@ impl TypeChecker {
             ast::TypeExpr::Record(record_ty) => {
                 Type::Record(self.evaluate_record_type(scope, record_ty)?)
             }
+            ast::TypeExpr::Tuple(items) => Type::Tuple(
+                items
+                    .iter()
+                    .map(|ty| self.evaluate_type_expr(scope, ty))
+                    .collect::<TypeResult<_>>()?,
+            ),
             ast::TypeExpr::Option(inner) => {
                 let inner = self.evaluate_type_expr(scope, inner)?;
                 Type::option(inner)

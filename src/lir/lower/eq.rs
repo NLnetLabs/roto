@@ -222,8 +222,14 @@ impl Lowerer<'_, '_> {
                 self.emit_return(Some(IrValue::Bool(true).into()));
             }
             Ty::Record(fields) => {
+                // If you ignore the field names, records are pretty much
+                // just tuples.
+                let fields: Vec<_> = fields.iter().map(|(_, t)| *t).collect();
+                self.generate_eq_body_tuple(left_ptr, right_ptr, &fields)
+            }
+            Ty::Tuple(fields) => {
                 let fields = fields.clone();
-                self.generate_eq_body_record(left_ptr, right_ptr, &fields)
+                self.generate_eq_body_tuple(left_ptr, right_ptr, &fields)
             }
             Ty::Enum(variants) => {
                 let variants = variants.clone();
@@ -298,11 +304,11 @@ impl Lowerer<'_, '_> {
         self.emit_return(Some(to.into()));
     }
 
-    fn generate_eq_body_record(
+    fn generate_eq_body_tuple(
         &mut self,
         left_base: Var,
         right_base: Var,
-        fields: &[(Identifier, TyRef)],
+        fields: &[TyRef],
     ) {
         let mut builder = LayoutBuilder::new();
 
@@ -324,7 +330,7 @@ impl Lowerer<'_, '_> {
 
         self.emit_jump(lbls[0]);
 
-        for (i, (_, ty)) in fields.iter().enumerate() {
+        for (i, ty) in fields.iter().enumerate() {
             self.new_block(lbls[i]);
             let Some(layout) = self.layout_of(*ty) else {
                 // This type is uninhabited, which we could check up front

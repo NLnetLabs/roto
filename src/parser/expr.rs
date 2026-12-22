@@ -441,10 +441,24 @@ impl Parser<'_, '_> {
                     .spans
                     .add(span, Expr::FunctionCall(Box::new(expr), args));
             } else if self.next_is(Token::Period) {
-                let ident = self.identifier()?;
-                let span = self.merge_spans(&expr, &ident);
-                expr =
-                    self.spans.add(span, Expr::Access(Box::new(expr), ident));
+                // We can have both a tuple field access or a named field.
+                // An integer is not a valid identifier so we need to special
+                // case this.
+                if let Some(Token::Integer(x, "")) = self.peek() {
+                    let int: usize = x.parse().unwrap();
+                    let new_span = self.next()?.1;
+                    let int = self.spans.add(new_span, int);
+                    let span = self.merge_spans(&expr, &int);
+                    expr = self
+                        .spans
+                        .add(span, Expr::AccessTuple(Box::new(expr), int));
+                } else {
+                    let ident = self.identifier()?;
+                    let span = self.merge_spans(&expr, &ident);
+                    expr = self
+                        .spans
+                        .add(span, Expr::Access(Box::new(expr), ident));
+                }
             } else {
                 break;
             }
@@ -482,6 +496,30 @@ impl Parser<'_, '_> {
             }
 
             let expr = self.expr()?;
+
+            if self.peek_is(Token::Comma) {
+                // We're doing a tuple now!
+                // As soon as we find a comma in a parenthesized expression it
+                // becomes a tuple.
+
+                let mut items = Vec::new();
+                items.push(expr);
+
+                while self.next_is(Token::Comma) {
+                    if self.peek_is(Token::RoundRight) {
+                        break;
+                    }
+
+                    items.push(self.expr()?);
+                }
+
+                let span_right = self.take(Token::RoundRight)?;
+                let span = span_left.merge(span_right);
+
+                let expr = Expr::Tuple(items);
+                return Ok(self.add_span(span, expr));
+            }
+
             let span_right = self.take(Token::RoundRight)?;
 
             let paren_expr = Expr::Parentheses(Box::new(expr));
@@ -1015,10 +1053,24 @@ impl Parser<'_, '_> {
         }
 
         if self.peek_is(Token::RoundLeft) {
-            let span_left = self.take(Token::RoundLeft)?;
-            let span_right = self.take(Token::RoundRight)?;
-            let span = span_left.merge(span_right);
-            return Ok(self.spans.add(span, TypeExpr::Unit));
+            let types = self.separated(
+                Token::RoundLeft,
+                Token::RoundRight,
+                Token::Comma,
+                Self::type_expr,
+            )?;
+
+            if types.is_empty() {
+                return Ok(Meta {
+                    id: types.id,
+                    node: TypeExpr::Unit,
+                });
+            } else {
+                return Ok(Meta {
+                    id: types.id,
+                    node: TypeExpr::Tuple(types.node),
+                });
+            }
         }
 
         if self.peek_is(Token::CurlyLeft) {
@@ -1067,7 +1119,20 @@ impl Parser<'_, '_> {
     pub(super) fn path(&mut self) -> ParseResult<Meta<Path>> {
         let mut idents = Vec::new();
         idents.push(self.path_item()?);
-        while self.next_is(Token::Period) {
+        loop {
+            // We need to be careful to only peek what we need otherwise, it
+            // might break f-strings. If the first token is a period then the
+            // second can't be an f-string part and we're safe.
+            if self.peek_is(Token::Period)
+                && let Some([Token::Period, Token::Integer(_, _)]) =
+                    self.peek_many()
+            {
+                break;
+            }
+
+            if !self.next_is(Token::Period) {
+                break;
+            }
             idents.push(self.path_item()?);
         }
         let span =

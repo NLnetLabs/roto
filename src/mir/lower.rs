@@ -498,7 +498,11 @@ impl<'r> Lowerer<'r> {
                 self.function_call(id, function, arguments)
             }
             ast::Expr::Access(expr, field) => self.access(expr, field),
+            ast::Expr::AccessTuple(expr, field) => {
+                self.access_tuple(expr, field)
+            }
             ast::Expr::Path(path) => self.path(id, path),
+            ast::Expr::Tuple(items) => self.tuple(id, items),
             ast::Expr::Record(record) | ast::Expr::TypedRecord(_, record) => {
                 self.record(id, record)
             }
@@ -826,6 +830,22 @@ impl<'r> Lowerer<'r> {
         })
     }
 
+    fn access_tuple(
+        &mut self,
+        expr: &Meta<ast::Expr>,
+        field: &Meta<usize>,
+    ) -> Value {
+        let op = self.expr(expr);
+        let ty = self.type_info.type_of(expr);
+        let ty = self.type_info.convert(&ty);
+        let var = self.assign_to_var(op, ty);
+        Value::Clone(Place {
+            var,
+            root_ty: ty,
+            projection: vec![Projection::TupleField(**field)],
+        })
+    }
+
     fn path(&mut self, id: MetaId, path: &Meta<ast::Path>) -> Value {
         let path_kind = self.type_info.path_kind(path).clone();
 
@@ -840,6 +860,30 @@ impl<'r> Lowerer<'r> {
             }
             _ => ice!("should be rejected by the type checker"),
         }
+    }
+
+    fn tuple(&mut self, id: MetaId, tuple: &[Meta<Expr>]) -> Value {
+        let ty = self.type_info.type_of(id);
+        let ty = self.type_info.convert(&ty);
+
+        let to = self.tmp(ty);
+
+        for (idx, expr) in tuple.iter().enumerate() {
+            let op = self.expr(expr);
+            let field_ty = self.type_info.type_of(expr);
+            let field_ty = self.type_info.convert(&field_ty);
+            self.do_assign(
+                Place {
+                    var: to.clone(),
+                    root_ty: ty,
+                    projection: vec![Projection::TupleField(idx)],
+                },
+                field_ty,
+                op,
+            );
+        }
+
+        Value::Move(to)
     }
 
     fn record(&mut self, id: MetaId, record: &Meta<ast::Record>) -> Value {

@@ -782,8 +782,10 @@ impl<'a, 's> State<'a, 's> {
             ast::Expr::Match(_) => Precedence::Unit,
             ast::Expr::FunctionCall(_, _) => Precedence::Chain,
             ast::Expr::Access(_, _) => Precedence::Chain,
+            ast::Expr::AccessTuple(_, _) => Precedence::Chain,
             ast::Expr::Path(_) => Precedence::Chain,
             ast::Expr::Record(_) => Precedence::Unit,
+            ast::Expr::Tuple(_) => Precedence::Unit,
             ast::Expr::TypedRecord(_, _) => Precedence::Unit,
             ast::Expr::List(_) => Precedence::Unit,
             ast::Expr::Not(_) => Precedence::Unit,
@@ -903,6 +905,15 @@ impl<'a, 's> State<'a, 's> {
                     self.access(x, field);
                 }
             }
+            ast::Expr::AccessTuple(x, field) => {
+                if precedence > outer {
+                    let (_, mut grouped) = self.group();
+                    let mut indented = grouped.indent_next();
+                    indented.access_tuple(x, field);
+                } else {
+                    self.access_tuple(x, field);
+                }
+            }
             ast::Expr::Path(x) => {
                 self.path(x, precedence > outer, true);
             }
@@ -913,6 +924,22 @@ impl<'a, 's> State<'a, 's> {
                 self.path(name, true, true);
                 self.push(Node::Ascii(" "));
                 self.record(record);
+            }
+            ast::Expr::Tuple(x) => {
+                let span = self.spans.get(expr);
+                // FIXME: This won't be right for 1 element tuples.
+                self.separated(
+                    "(",
+                    ")",
+                    ",",
+                    x,
+                    span,
+                    WrapStyle::Tight,
+                    |this, v| {
+                        let (_, mut group) = this.group();
+                        group.expr(v);
+                    },
+                );
             }
             ast::Expr::List(x) => {
                 let span = self.spans.get(expr);
@@ -1051,6 +1078,15 @@ impl<'a, 's> State<'a, 's> {
         self.push(Node::Line);
         self.push(Node::Ascii("."));
         self.push(Node::ident(**field));
+    }
+
+    fn access_tuple(&mut self, e: &Meta<ast::Expr>, field: &Meta<usize>) {
+        self.expr_with_precedence(e, Precedence::Chain);
+        self.push(Node::Line);
+        self.push(Node::Ascii("."));
+        let span = self.spans.get(field);
+        let y = self.span_content(span);
+        self.push(Node::Ascii(y));
     }
 
     fn binop(
@@ -1224,6 +1260,20 @@ impl<'a, 's> State<'a, 's> {
                         },
                     );
                 }
+            }
+            ast::TypeExpr::Tuple(fields) => {
+                let span = self.spans.get(ty);
+                self.separated(
+                    "(",
+                    ")",
+                    ",",
+                    fields,
+                    span,
+                    WrapStyle::Tight,
+                    |this, ty| {
+                        this.type_expr(ty);
+                    },
+                );
             }
             ast::TypeExpr::Never => self.push(Node::Ascii("!")),
             ast::TypeExpr::Unit => self.push(Node::Ascii("()")),

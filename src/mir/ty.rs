@@ -45,6 +45,7 @@ pub enum Ty {
     Unit,
     Never,
     Record(Vec<(Identifier, TyRef)>),
+    Tuple(Vec<TyRef>),
     Enum(Vec<(Identifier, Vec<TyRef>)>),
     Primitive(Primitive),
     List(TyRef),
@@ -185,6 +186,13 @@ impl Pool {
                 }
                 builder.finish()
             }
+            Ty::Tuple(items) => {
+                let mut builder = LayoutBuilder::new();
+                for &t in items {
+                    builder.add(&self.layout_of(t, rt)?);
+                }
+                builder.finish()
+            }
             Ty::Enum(variants) => {
                 let mut layout = None;
 
@@ -245,6 +253,7 @@ impl Pool {
         let res = match self.get(ty) {
             Ty::Never => return None,
             Ty::Record(_) => true,
+            Ty::Tuple(_) => true,
             Ty::Enum(_) => true,
             Ty::Primitive(
                 Primitive::String | Primitive::IpAddr | Primitive::Prefix,
@@ -308,6 +317,18 @@ impl TypeDisplay for Ty {
                     first = false;
                 }
                 f.write_str("}")?;
+            }
+            Ty::Tuple(items) => {
+                f.write_str("(")?;
+                let mut first = true;
+                for ty in items {
+                    if !first {
+                        f.write_str(", ")?;
+                    }
+                    ty.fmt(relative_to, type_info, f)?;
+                    first = false;
+                }
+                f.write_str(")")?;
             }
             Ty::Enum(variants) => {
                 f.write_str("enum { ")?;

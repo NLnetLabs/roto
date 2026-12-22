@@ -656,6 +656,26 @@ impl Lowerer<'_, '_> {
                         ty = new_ty;
                         offset += new_offset;
                     }
+                    mir::Projection::TupleField(n) => {
+                        let Ty::Tuple(fields) =
+                            self.ctx.type_info.ty_pool.get(ty)
+                        else {
+                            ice!()
+                        };
+
+                        let mut builder = LayoutBuilder::new();
+
+                        let mut last_ty = None;
+                        let mut new_offset = 0;
+                        for &field_ty in fields.iter().take(n + 1) {
+                            new_offset =
+                                builder.add(&self.layout_of(field_ty)?);
+                            last_ty = Some(field_ty);
+                        }
+
+                        ty = last_ty.unwrap();
+                        offset += new_offset;
+                    }
                     mir::Projection::VariantField(variant_name, n) => {
                         let Ty::Enum(variants) =
                             self.ctx.type_info.ty_pool.get(ty)

@@ -142,6 +142,7 @@ impl Printable for Place {
             match projection {
                 Projection::VariantField(_, i) => write!(var, ".{i}"),
                 Projection::Field(ident) => write!(var, ".{ident}"),
+                Projection::TupleField(i) => write!(var, ".{i}"),
             }
             .unwrap();
         }

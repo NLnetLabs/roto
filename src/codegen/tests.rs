@@ -7063,3 +7063,20 @@ fn map_compaction() {
 
     assert!(f.call());
 }
+
+#[test]
+fn tuple() {
+    let s = src!(
+        r#"
+        fn main() -> i32 {
+            let x = (10, 20);
+            x.0 + x.1
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> i32>("main").unwrap();
+
+    assert_eq!(f.call(), 30);
+}

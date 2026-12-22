@@ -139,6 +139,7 @@ pub enum TypeExpr {
     Never,
     Unit,
     Record(RecordType),
+    Tuple(Vec<Meta<TypeExpr>>),
 }
 
 /// A Roto expression
@@ -167,8 +168,11 @@ pub enum Expr {
     /// A function call expression
     FunctionCall(Box<Meta<Expr>>, Meta<Vec<Meta<Expr>>>),
 
-    /// A field access expression
+    /// A named field access expression
     Access(Box<Meta<Expr>>, Meta<Identifier>),
+
+    /// A tuple field access expression
+    AccessTuple(Box<Meta<Expr>>, Meta<usize>),
 
     /// A variable use
     Path(Meta<Path>),
@@ -184,6 +188,9 @@ pub enum Expr {
     /// For example: `MyType { value_1: 100, value_2: "bla" }`, where `MyType`
     /// is a user-defined Record Type.
     TypedRecord(Meta<Path>, Meta<Record>),
+
+    /// A tuple expression, e.g. `(10, 20, 30)` and `(10,)` but not `(10)`.
+    Tuple(Vec<Meta<Expr>>),
 
     /// An expression that yields a list of values, e.g. `[100, 200, 300]`
     List(Vec<Meta<Expr>>),

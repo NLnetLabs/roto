@@ -276,6 +276,20 @@ impl TypeChecker {
                 self.unify(&ctx.expected_type, &ty, field.id, None)?;
                 Ok(diverges)
             }
+            AccessTuple(e, field_idx) => {
+                let ty = self.fresh_var();
+                let diverges = self.expr(scope, &ctx.with_type(&ty), e)?;
+                let ty = self.resolve_type(&ty);
+                let Type::Tuple(fields) = ty else {
+                    todo!("error")
+                };
+                dbg!(&fields);
+                let Some(field_ty) = fields.get(**field_idx) else {
+                    todo!("error")
+                };
+                self.unify(&ctx.expected_type, field_ty, field_idx.id, None)?;
+                Ok(diverges)
+            }
             Assign(p, e) => {
                 self.unify(&ctx.expected_type, &Type::unit(), id, None)?;
 
@@ -397,6 +411,21 @@ impl TypeChecker {
                 self.unify(&ctx.expected_type, &rec, id, None)?;
 
                 self.record_fields(scope, ctx, field_types, record, id)
+            }
+            Tuple(items) => {
+                let field_types: Vec<_> =
+                    items.iter().map(|_| self.fresh_var()).collect();
+                let ty = Type::Tuple(field_types.clone());
+
+                self.unify(&ctx.expected_type, &ty, id, None)?;
+
+                let mut diverges = false;
+                for (item_expr, item_ty) in items.iter().zip(field_types) {
+                    let ctx = ctx.with_type(item_ty);
+                    diverges |= self.expr(scope, &ctx, item_expr)?;
+                }
+
+                Ok(diverges)
             }
             TypedRecord(path, record) => {
                 let mut idents = path.idents.iter();
