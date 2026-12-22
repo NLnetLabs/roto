@@ -1,0 +1,50 @@
+name: Links
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  linkChecker:
+    runs-on: ubuntu-latest
+    steps:
+      # Cache lychee results (e.g. to avoid hitting rate limits)
+      - name: Restore lychee cache
+        id: restore-cache
+        uses: actions/cache/restore@v3
+        with:
+          path: .lycheecache
+          key: cache-lychee-${{ github.sha }}
+          restore-keys: cache-lychee-
+
+      - uses: actions/checkout@v7
+
+      - name: Link Checker
+        id: lychee
+        uses: https://github.com/lycheeverse/lychee-action@v2
+        with:
+          format: "markdown"
+          #  - use cache to reduce chance of rate limits and spare codeberg
+          #  - max-concurrency for the same reason
+          #  - exclude links to other doc pages
+          #  - exclude codeberg pull requests because there's too many.
+          #  - progress doesn't make sense in CI.
+          args: >-
+            --cache
+            --max-concurrency 1
+            --exclude "file://"
+            --exclude "https://codeberg.org/NLnetLabs/roto/pulls"
+            --no-progress
+            .
+        env:
+          # to be used in case rate limits are surpassed
+          GITHUB_TOKEN: ${{secrets.FORGEJO_TOKEN}}
+
+      - name: Save lychee cache
+        uses: actions/cache/save@v3
+        if: always()
+        with:
+          path: .lycheecache
+          key: ${{ steps.restore-cache.outputs.cache-primary-key }}

@@ -45,7 +45,7 @@ and LSP.
 ### Sublime Text
 
 For Roto syntax highlighting we provide the syntax file
-[`roto.sublime-syntax`](https://codeberg.org/NLnetLabs/roto/blob/main/tooling/sublime/roto.sublime-syntax).
+[`roto.sublime-syntax`](https://codeberg.org/NLnetLabs/roto/src/branch/main/tooling/sublime/roto.sublime-syntax).
 Grab a copy of it and place it inside your users Sublime Text packages
 configuration folder:
 
