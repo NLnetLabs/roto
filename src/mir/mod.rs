@@ -106,6 +106,7 @@ impl Place {
 pub enum Projection {
     VariantField(Identifier, usize),
     Field(Identifier),
+    TupleField(usize),
 }
 
 #[derive(Clone, Debug)]
