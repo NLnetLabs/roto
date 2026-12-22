@@ -121,8 +121,8 @@ repository](https://codeberg.org/NLnetLabs/tree-sitter-roto).
 ### Contributing code
 
 Before you start contributing code, ensure that the issue you are tackling has
-been properly discussed either on [] or the [issue tracker]. Do not
-submit pull requests for changes that have not been discussed.
+been properly discussed either on the [community forum] or the [issue tracker].
+Do not submit pull requests for changes that have not been discussed.
 
 You can contribute code by opening a pull request. Before you do you should
 check that you code passes all tests and adheres to the [style
