@@ -7,7 +7,7 @@ be opened on Codeberg.
 
 ## Links
 
-- [Manual](https://docs.roto.nlnetlabs.nl)
+- [Manual](https://roto.docs.nlnetlabs.nl)
 - [Forum](https://community.nlnetlabs.nl/c/roto/7)
 - [Repository](https://codeberg.org/NLnetLabs/roto)
 - [docs.rs](https://docs.rs/roto)
