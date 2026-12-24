@@ -1,0 +1,14 @@
+---
+source: tests/snapshot.rs
+expression: string
+input_file: tests/scripts/parse_errors/pipe_then_add.roto
+---
+Error: Parse error: `+` cannot follow `|>` without parentheses
+   ╭─[ tests/scripts/parse_errors/pipe_then_add.roto:2:14 ]
+   │
+ 2 │     3 |> double + 1
+   │                 ┬  
+   │                 ╰── cannot follow `|>`
+   │ 
+   │ Note: Wrap the pipe in parentheses, like `(a |> f) + b`.
+───╯

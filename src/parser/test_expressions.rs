@@ -268,3 +268,26 @@ fn literal_at_end_of_input() {
     parse_expr(r#""hi\""#).unwrap_err();
     parse_expr("'c").unwrap_err();
 }
+
+#[test]
+fn pipe() {
+    parse_expr("a |> f").unwrap();
+    parse_expr("a|>f()").unwrap();
+    parse_expr("a + 1 |> m.f(b, c)?.d |> g == x").unwrap();
+    parse_expr("x == a |> f").unwrap();
+
+    parse_expr("a |> (f)").unwrap_err();
+    parse_expr("a |>").unwrap_err();
+
+    parse_expr("a |> f |> g").unwrap();
+    parse_expr("a |> f && b").unwrap();
+    parse_expr("(a |> f) + 1").unwrap();
+
+    parse_expr("a |> f |> g").unwrap();
+    parse_expr("a |> f && b").unwrap();
+    parse_expr("(a |> f) + 1").unwrap();
+
+    parse_expr("a |> f + 1").unwrap_err();
+    parse_expr("a |> f * 1").unwrap_err();
+    parse_expr("a |> f ** 1").unwrap_err();
+}

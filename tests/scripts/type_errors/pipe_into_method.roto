@@ -1,0 +1,4 @@
+fn foo() -> String {
+	let s = "a";
+	"b" |> s.append()
+}

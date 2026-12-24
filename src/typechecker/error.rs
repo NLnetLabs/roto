@@ -585,6 +585,21 @@ impl TypeChecker {
         )
     }
 
+    pub fn error_pipe_into_method(
+        &self,
+        ident: &Meta<Identifier>,
+    ) -> TypeError {
+        TypeError {
+            description: format!("cannot pipe into method `{ident}` on a value"),
+            location: ident.id,
+            labels: vec![Label::error("cannot pipe into this method", ident.id)],
+            notes: vec![
+                "call the method directly: write `x.m(a, b)` instead of `a |> x.m(b)`"
+                    .into(),
+            ],
+        }
+    }
+
     pub fn error_cannot_assign_to_constant(
         &self,
         path: &Meta<Path>,

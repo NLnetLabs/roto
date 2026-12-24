@@ -251,7 +251,7 @@ impl TypeChecker {
             Match(m) => self.match_expr(scope, ctx, m),
             FunctionCall(e, args) => match &e.node {
                 ast::Expr::Path(p) => {
-                    self.path_function_call(scope, ctx, id, p, args)
+                    self.path_function_call(scope, ctx, id, p, None, args)
                 }
                 ast::Expr::Access(e, name) => {
                     let ty = self.fresh_var();
@@ -387,6 +387,14 @@ impl TypeChecker {
                 self.unify(&ctx.expected_type, &ty, last_ident.id, None)?;
                 Ok(false)
             }
+            Pipe(pipe) => self.path_function_call(
+                scope,
+                ctx,
+                id,
+                &pipe.function,
+                Some(&pipe.input),
+                pipe.args_slice(),
+            ),
             Record(record) => {
                 let field_types: Vec<_> = record
                     .fields
@@ -1120,6 +1128,7 @@ impl TypeChecker {
         })
     }
 
+    #[expect(clippy::too_many_arguments)]
     fn check_arguments(
         &mut self,
         scope: ScopeRef,
@@ -1127,18 +1136,32 @@ impl TypeChecker {
         call_type: &str,
         name: &Meta<Identifier>,
         params: &[Type],
+        piped: Option<&Meta<ast::Expr>>,
         args: &[Meta<ast::Expr>],
     ) -> TypeResult<bool> {
-        if args.len() != params.len() {
-            return Err(self.error_number_of_arguments_dont_match(
+        let given = args.len() + usize::from(piped.is_some());
+        if given != params.len() {
+            let mut err = self.error_number_of_arguments_dont_match(
                 call_type,
                 name,
                 params.len(),
-                args.len(),
-            ));
+                given,
+            );
+            if piped.is_some() {
+                err.notes.push(
+                    "the value before `|>` is the first argument".into(),
+                );
+            }
+            return Err(err);
         }
 
         let mut diverges = false;
+        let mut params = params;
+        if let Some(input) = piped {
+            diverges |=
+                self.expr(scope, &ctx.with_type(&params[0]), input)?;
+            params = &params[1..];
+        }
         for (arg, ty) in args.iter().zip(params) {
             diverges |= self.expr(scope, &ctx.with_type(ty), arg)?;
         }
@@ -1514,7 +1537,8 @@ impl TypeChecker {
         ctx: &Context,
         id: MetaId,
         p: &Meta<ast::Path>,
-        args: &Meta<Vec<Meta<ast::Expr>>>,
+        piped: Option<&Meta<ast::Expr>>,
+        args: &[Meta<ast::Expr>],
     ) -> TypeResult<bool> {
         let last_ident = p.idents.last().unwrap();
         let resolved_path = self.resolve_expression_path(scope, ctx, p)?;
@@ -1530,6 +1554,9 @@ impl TypeChecker {
                 definition,
                 signature,
             } => (name, definition, signature, "function"),
+            ResolvedPath::Method { .. } if piped.is_some() => {
+                return Err(self.error_pipe_into_method(last_ident));
+            }
             ResolvedPath::Method {
                 value: _,
                 definition,
@@ -1558,6 +1585,7 @@ impl TypeChecker {
                     "enum constructor",
                     last_ident,
                     &variant.fields,
+                    piped,
                     args,
                 )?;
 
@@ -1605,6 +1633,7 @@ impl TypeChecker {
             description,
             last_ident,
             params,
+            piped,
             args,
         )?;
 
@@ -1630,8 +1659,9 @@ impl TypeChecker {
         self.unify(&function.signature.parameter_types[0], &ty, id, None)?;
 
         let params = &function.signature.parameter_types[1..];
-        let diverges =
-            self.check_arguments(scope, ctx, "method", field, params, args)?;
+        let diverges = self.check_arguments(
+            scope, ctx, "method", field, params, None, args,
+        )?;
         self.unify(
             &ctx.expected_type,
             &function.signature.return_type,

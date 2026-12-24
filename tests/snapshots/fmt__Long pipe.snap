@@ -1,0 +1,17 @@
+---
+source: tests/fmt.rs
+expression: formatted
+---
+fn main() {
+    let out = input
+        |> long_name_first
+        |> long_name_second
+        |> function("Argument")
+        |> long_function_name(42);
+    let out = input
+        |> some_function(
+            first_long_argument,
+            second_long_argument,
+            third_long_argument,
+        );
+}

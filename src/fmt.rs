@@ -237,6 +237,7 @@ enum Precedence {
     LogicalOr,
     LogicalAnd,
     Comparison,
+    Pipe,
     AddSub,
     MulDiv,
     Exp,
@@ -797,6 +798,7 @@ impl<'a, 's> State<'a, 's> {
             ast::Expr::QuestionMark(_) => Precedence::Chain,
             ast::Expr::FString(_) => Precedence::Unit,
             ast::Expr::Parentheses(_) => Precedence::Unit,
+            ast::Expr::Pipe(_) => Precedence::Pipe,
         }
     }
 
@@ -1027,6 +1029,7 @@ impl<'a, 's> State<'a, 's> {
                 self.expr(inner);
                 self.push(Node::Ascii(")"));
             }
+            ast::Expr::Pipe(pipe) => self.pipe(pipe),
         }
         self.pop_trailing_comment();
     }
@@ -1114,6 +1117,51 @@ impl<'a, 's> State<'a, 's> {
             indented.push(Node::Ascii(" "));
             indented.expr(right);
             first = false;
+        }
+    }
+
+    fn pipe(&mut self, pipe: &ast::Pipe) {
+        let mut steps = vec![(pipe, 0)];
+        let mut input = &*pipe.input;
+        loop {
+            let mut inner = input;
+            let mut question_marks = 0;
+            while let ast::Expr::QuestionMark(expr) = &**inner {
+                inner = expr;
+                question_marks += 1;
+            }
+            let ast::Expr::Pipe(step) = &**inner else {
+                break;
+            };
+            steps.push((step, question_marks));
+            input = &*step.input;
+        }
+
+        let (_, mut grouped) = self.group();
+
+        grouped.expr_with_precedence(input, Precedence::Pipe);
+        let input_end = grouped.spans.get(input).end;
+        grouped.ignore_newlines(input_end);
+
+        let mut indented = grouped.indent();
+        while let Some((step, question_marks)) = steps.pop() {
+            indented.pipe_step(step, question_marks);
+        }
+    }
+
+    fn pipe_step(&mut self, step: &ast::Pipe, question_marks: usize) {
+        let op_start = self.spans.get(step.op_id).start;
+        self.pop_whitespace(op_start, true, true, false);
+        self.push(Node::LineOrSpace);
+
+        let (_, mut grouped) = self.group();
+        grouped.push(Node::Ascii("|> "));
+        grouped.path(&step.function, true, true);
+        if let Some(args) = &step.args {
+            grouped.function_args(args);
+        }
+        for _ in 0..question_marks {
+            grouped.push(Node::Ascii("?"));
         }
     }
 

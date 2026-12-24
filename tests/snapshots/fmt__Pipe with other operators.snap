@@ -1,0 +1,10 @@
+---
+source: tests/fmt.rs
+expression: formatted
+---
+fn main() {
+    let a = x + 1 |> f == y && !(z |> g);
+    let b = (x |> f(1)) + 1;
+    let c = x |> f()? |> g?;
+    let d = x |> f().len();
+}

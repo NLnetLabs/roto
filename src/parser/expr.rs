@@ -6,10 +6,13 @@ use crate::{
     ast::{
         BinOp, Block, CompoundAssign, CompoundAssignOp, Expr, FStringPart,
         FloatType, Identifier, ImportPath, IntType, Literal, Match, MatchArm,
-        Path, Pattern, Record, RecordField, RecordFieldType, RecordType,
-        ReturnKind, Stmt, TypeExpr,
+        Path, Pattern, Pipe, Record, RecordField, RecordFieldType,
+        RecordType, ReturnKind, Stmt, TypeExpr,
     },
-    parser::{ParseError, precedence::Associativity},
+    parser::{
+        ParseError,
+        precedence::{Associativity, Operator},
+    },
 };
 
 use super::{
@@ -305,6 +308,9 @@ impl Parser<'_, '_> {
     ///  - Comparison operators are not allowed to be chained.
     ///  - `&&` and `||` cannot be mixed in the same expression.
     ///
+    ///  Pipe operator. The right side of `|>` is a function name and not an
+    ///  expression, operator with a higher precedence can't follow it.
+    ///
     /// Otherwise, this is pretty standard precedence parsing.
     ///
     /// We pass in the previous operator that we parsed to this function. This
@@ -319,14 +325,14 @@ impl Parser<'_, '_> {
     /// See the [`super::precedence`] module for more information.
     fn binop_expr(
         &mut self,
-        prev: Option<BinOp>,
+        prev: Option<Operator>,
         r: Restrictions,
     ) -> ParseResult<Meta<Expr>> {
         let mut lhs = self.negation(r)?;
 
         // Parsing left associative trees is done by this loop. If we delete
         // it, we can't parse left associative trees anymore.
-        while let Some(operator) = self.peek_binop() {
+        while let Some(operator) = self.peek_operator() {
             // If there's no previous operator, we always continue parsing.
             if let Some(prev) = prev {
                 let associativity = prev.relative_associativity(&operator);
@@ -361,24 +367,78 @@ impl Parser<'_, '_> {
                 };
             };
 
-            // Parse the binop we previously peeked
+            // Parse the operator we previously peeked
             let (_, span) = self.next()?;
-            let operator = self.spans.add(span, operator);
 
-            // Pass this operator as a lower bound to the recursive call.
-            let rhs = self.binop_expr(Some(*operator), r)?;
+            match operator {
+                Operator::Bin(op) => {
+                    let op = self.spans.add(span, op);
+                    let rhs = self.binop_expr(Some(operator), r)?;
+                    let span = self.spans.merge(&lhs, &rhs);
+                    lhs = self.spans.add(
+                        span,
+                        Expr::BinOp(Box::new(lhs), op, Box::new(rhs)),
+                    );
+                }
+                Operator::Pipe => {
+                    let op_id = self.add_span(span, ()).id;
 
-            let span = self.spans.merge(&lhs, &rhs);
-            let lhs_unspanned =
-                Expr::BinOp(Box::new(lhs), operator, Box::new(rhs));
+                    if !self.peek_is_path_start() {
+                        let (tok, span) = self.next()?;
+                        return Err(ParseError::expected(
+                            "a function name after `|>`",
+                            tok,
+                            span,
+                        )
+                        .with_note("`x |> f(y)` calls `f(x, y)`")
+                        .into());
+                    }
+                    let function = self.path()?;
 
-            lhs = self.spans.add(span, lhs_unspanned);
+                    let args = if self.peek_is(Token::RoundLeft) {
+                        Some(self.args()?)
+                    } else {
+                        None
+                    };
+
+                    let span = match &args {
+                        Some(args) => self.merge_spans(&lhs, args),
+                        None => self.merge_spans(&lhs, &function),
+                    };
+
+                    let pipe = self.spans.add(
+                        span,
+                        Expr::Pipe(Pipe {
+                            input: Box::new(lhs),
+                            op_id,
+                            function,
+                            args,
+                        }),
+                    );
+
+                    lhs = self.postfix(pipe)?;
+
+                    if let Some(next) = self.peek_operator()
+                        && Operator::Pipe.relative_associativity(&next)
+                            == Associativity::Not
+                    {
+                        let (_, span) = self.next()?;
+                        return Err(ParseError::custom(
+                            format!("`{next}` cannot follow `|>` without parentheses"),
+                            "cannot follow `|>`",
+                            span,
+                        )
+                        .with_note(format!("Wrap the pipe in parentheses, like `(a |> f) {next} b`."))
+                        .into());
+                    }
+                }
+            }
         }
 
         Ok(lhs)
     }
 
-    fn peek_binop(&mut self) -> Option<BinOp> {
+    fn peek_operator(&mut self) -> Option<Operator> {
         let op = match self.peek()? {
             Token::AmpAmp => BinOp::And,
             Token::PipePipe => BinOp::Or,
@@ -394,9 +454,10 @@ impl Parser<'_, '_> {
             Token::StarStar => BinOp::Exp,
             Token::Slash => BinOp::Div,
             Token::Percent => BinOp::Mod,
+            Token::PipeAngleRight => return Some(Operator::Pipe),
             _ => return None,
         };
-        Some(op)
+        Some(Operator::Bin(op))
     }
 
     /// Parse a negation expression
@@ -423,11 +484,22 @@ impl Parser<'_, '_> {
     /// Parse an access expression
     ///
     /// ```ebnf
-    /// Access ::= Atom ('.' Atom)* Args?
+    /// Access ::= Atom Postfix
     /// ```
     fn access(&mut self, r: Restrictions) -> ParseResult<Meta<Expr>> {
-        let mut expr = self.atom(r)?;
+        let expr = self.atom(r)?;
+        self.postfix(expr)
+    }
 
+    /// Parse the postfix operators that follow an expression
+    ///
+    /// It takes an expression that is already parsed instead
+    /// of parsing an atom itself.
+    ///
+    /// ```ebnf
+    /// Postfix ::= ('?' | Args | '.' Identifier)*
+    /// ```
+    fn postfix(&mut self, mut expr: Meta<Expr>) -> ParseResult<Meta<Expr>> {
         loop {
             if self.peek_is(Token::QuestionMark) {
                 let span = self.take(Token::QuestionMark)?;
@@ -1156,6 +1228,24 @@ impl Parser<'_, '_> {
             }
         };
         Ok(self.spans.add(span, ident))
+    }
+
+    /// Whether the next token can start a path
+    ///
+    /// This must accept the same tokens as [`Self::path_item`].
+    fn peek_is_path_start(&mut self) -> bool {
+        matches!(
+            self.peek(),
+            Some(
+                Token::Ident(_)
+                    | Token::Keyword(
+                        Keyword::Super
+                            | Keyword::Pkg
+                            | Keyword::Dep
+                            | Keyword::Std
+                    )
+            )
+        )
     }
 
     fn f_string(&mut self) -> ParseResult<Meta<Expr>> {

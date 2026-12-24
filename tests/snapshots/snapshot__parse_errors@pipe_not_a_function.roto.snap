@@ -1,0 +1,14 @@
+---
+source: tests/snapshot.rs
+expression: string
+input_file: tests/scripts/parse_errors/pipe_not_a_function.roto
+---
+Error: Parse error: expected a function name after `|>` but got '4'
+   ╭─[ tests/scripts/parse_errors/pipe_not_a_function.roto:2:7 ]
+   │
+ 2 │     3 |> 4
+   │          ┬  
+   │          ╰── expected a function name after `|>`
+   │ 
+   │ Note: `x |> f(y)` calls `f(x, y)`
+───╯
