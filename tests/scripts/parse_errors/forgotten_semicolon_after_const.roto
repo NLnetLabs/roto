@@ -1,0 +1,2 @@
+const FOO: u32 = 10
+const BAR: u32 = 20;

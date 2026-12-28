@@ -296,11 +296,13 @@ impl<'source, 'spans> Parser<'source, 'spans> {
     /// ```
     fn root(&mut self) -> ParseResult<Declaration> {
         if let Some(declaration) = self.try_root()? {
-            if matches!(
-                declaration,
-                Declaration::Const(_) | Declaration::Import(_)
-            ) {
-                self.take(Token::SemiColon)?;
+            if let Declaration::Const(ConstantDeclaration {
+                expr: Meta { id, .. },
+                ..
+            })
+            | Declaration::Import(Meta { id, .. }) = declaration
+            {
+                self.semicolon(id)?;
             }
             return Ok(declaration);
         }
