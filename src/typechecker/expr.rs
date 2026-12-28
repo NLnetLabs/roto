@@ -280,12 +280,14 @@ impl TypeChecker {
                 let ty = self.fresh_var();
                 let diverges = self.expr(scope, &ctx.with_type(&ty), e)?;
                 let ty = self.resolve_type(&ty);
-                let Type::Tuple(fields) = ty else {
-                    todo!("error")
+                let Type::Tuple(fields) = &ty else {
+                    return Err(self
+                        .error_does_not_have_fields(&ty, scope, field_idx));
                 };
-                dbg!(&fields);
                 let Some(field_ty) = fields.get(**field_idx) else {
-                    todo!("error")
+                    return Err(self.error_no_such_numeric_field(
+                        fields, scope, field_idx,
+                    ));
                 };
                 self.unify(&ctx.expected_type, field_ty, field_idx.id, None)?;
                 Ok(diverges)

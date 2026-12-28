@@ -30,27 +30,32 @@ impl<'a> Lexer<'a> {
     /// Get the next token.
     #[expect(clippy::should_implement_trait)]
     pub fn next(&mut self) -> Option<(Result<Token<'a>, ()>, Range<usize>)> {
-        if let Some(t) = self.peeked.pop_front() {
-            return Some(t);
+        if self.peeked.is_empty() {
+            self.next_inner();
         }
-        self.next_inner()
+        self.peeked.pop_front()
     }
 
     /// Peek the next token.
     pub fn peek(&mut self) -> Option<&(Result<Token<'a>, ()>, Range<usize>)> {
-        if self.peeked.is_empty()
-            && let Some(t) = self.next_inner()
-        {
-            self.peeked.push_back(t);
+        if self.peeked.is_empty() {
+            self.next_inner();
         }
         self.peeked.front()
     }
 
+    fn emit(&mut self, tok: Result<Token<'a>, ()>, span: Range<usize>) {
+        self.peeked.push_back((tok, span))
+    }
+
     /// Peek multiple tokens at the same time.
     pub fn peek_many<const N: usize>(&mut self) -> Option<[&Token<'a>; N]> {
-        for _ in 0..N - self.peeked.len() {
-            let t = self.next_inner()?;
-            self.peeked.push_back(t);
+        while self.peeked.len() < N
+            && self.peeked.back().is_none_or(|(t, _)| t.is_ok())
+        {
+            if !self.next_inner() {
+                return None;
+            }
         }
 
         // Start with some random tokens that we will override.
@@ -65,23 +70,27 @@ impl<'a> Lexer<'a> {
         Some(tokens)
     }
 
-    fn next_inner(
-        &mut self,
-    ) -> Option<(Result<Token<'a>, ()>, Range<usize>)> {
+    /// Returns whether there might be more tokens.
+    ///
+    /// That is, it returns true if we are not at the end of input yet and
+    /// no error has been encountered.
+    fn next_inner(&mut self) -> bool {
         match self.next_token() {
             ControlFlow::Continue(()) => {
-                if self.input.is_empty() {
-                    None
-                } else {
+                if !self.input.is_empty() {
                     let start = self.original_length - self.input.len();
                     let len =
                         self.input.chars().next().map_or(1, char::len_utf8);
                     let end = start + len;
                     self.input = &self.input[len..];
-                    Some((Err(()), start..end))
+                    self.peeked.push_back((Err(()), start..end));
                 }
+                false
             }
-            ControlFlow::Break((tok, span)) => Some((Ok(tok), span)),
+            ControlFlow::Break((tok, span)) => {
+                self.peeked.push_back((Ok(tok), span));
+                true
+            }
         }
     }
 }
@@ -128,7 +137,7 @@ impl<'s> Lexer<'s> {
         self.one_char_punctuation()?;
         self.as_number()?;
         self.hex_number()?;
-        self.number()?;
+        self.number(true)?;
         self.f_string()?;
         self.string()?;
         self.char()?;
@@ -224,7 +233,20 @@ impl<'s> Lexer<'s> {
             b':' => Token::Colon,
             b';' => Token::SemiColon,
             b',' => Token::Comma,
-            b'.' => Token::Period,
+            b'.' => {
+                let (_, span) = self.bump(1);
+                self.skip_whitespace();
+
+                // A number after a period is most likely a tuple access: `x.0`. In that
+                // case, we need to make sure that the number after the period doesn't
+                // get parsed as a float in this case `x.0.0`. Therefore we parse the
+                // number immediately.
+                if let ControlFlow::Break(tok) = self.number(false) {
+                    self.emit(Ok(Token::Period), span);
+                    return ControlFlow::Break(tok);
+                }
+                return ControlFlow::Break((Token::Period, span));
+            }
             b'+' => Token::Plus,
             b'*' => Token::Star,
             b'/' => Token::Slash,
@@ -316,7 +338,10 @@ impl<'s> Lexer<'s> {
         ControlFlow::Break((Token::Hex(tok), span))
     }
 
-    fn number(&mut self) -> ControlFlow<(Token<'s>, Range<usize>)> {
+    fn number(
+        &mut self,
+        allow_float: bool,
+    ) -> ControlFlow<(Token<'s>, Range<usize>)> {
         let mut tail = self.input;
 
         // Get the first set of digits. We require at least one digit for both
@@ -331,6 +356,10 @@ impl<'s> Lexer<'s> {
         let mut is_float = false;
 
         'float: {
+            if !allow_float {
+                break 'float;
+            }
+
             if tail.starts_with('.') {
                 // Edge case: if we have `10..` or `10._hello` or `10.hello` we
                 // should treat this as an integer

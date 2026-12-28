@@ -534,7 +534,21 @@ impl Parser<'_, '_> {
                 // We can have both a tuple field access or a named field.
                 // An integer is not a valid identifier so we need to special
                 // case this.
-                if let Some(Token::Integer(x, "")) = self.peek() {
+                //
+                // The token sequence `[Token::Period, Token::Float(_, _)]` will
+                // not occur because the lexer will try to peek an integer after
+                // a period.
+                if let Some(Token::Integer(x, suffix)) = self.peek() {
+                    if !suffix.is_empty() {
+                        let lbl = format!("invalid suffix `{suffix}`");
+                        let new_span = self.next()?.1;
+                        return Err(ParseError::custom(
+                            "suffixes on tuple indices are not allowed",
+                            lbl,
+                            new_span,
+                        )
+                        .into());
+                    }
                     let int: usize = x.parse().unwrap();
                     let new_span = self.next()?.1;
                     let int = self.spans.add(new_span, int);
@@ -560,7 +574,7 @@ impl Parser<'_, '_> {
     /// Parse an atom expression
     ///
     /// ```ebnf
-    /// Atom ::= '(' Expr ')'
+    /// Atom ::= '(' Expr? (',' Expr)* ','? ')'
     ///        | ListExpr
     ///        | 'accept' Expr?
     ///        | 'reject' Expr?
@@ -1213,6 +1227,10 @@ impl Parser<'_, '_> {
             // We need to be careful to only peek what we need otherwise, it
             // might break f-strings. If the first token is a period then the
             // second can't be an f-string part and we're safe.
+            //
+            // The token sequence `[Token::Period, Token::Float(_, _)]` will
+            // not occur because the lexer will try to peek an integer after
+            // a period.
             if self.peek_is(Token::Period)
                 && let Some([Token::Period, Token::Integer(_, _)]) =
                     self.peek_many()

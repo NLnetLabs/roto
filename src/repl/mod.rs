@@ -776,6 +776,9 @@ fn reintern(from: &Pool, ty: TyRef, to: &mut Pool) -> TyRef {
                 })
                 .collect(),
         ),
+        Ty::Tuple(fields) => {
+            Ty::Tuple(fields.iter().map(|&t| reintern(from, t, to)).collect())
+        }
         Ty::List(t) => Ty::List(reintern(from, *t, to)),
         ty @ (Ty::Unit | Ty::Never | Ty::Primitive(_) | Ty::Runtime(_)) => {
             ty.clone()

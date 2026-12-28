@@ -1,0 +1,12 @@
+---
+source: tests/snapshot.rs
+expression: string
+input_file: tests/scripts/parse_errors/suffix_on_tuple_index.roto
+---
+Error: Parse error: suffixes on tuple indices are not allowed
+   ╭─[ tests/scripts/parse_errors/suffix_on_tuple_index.roto:3:7 ]
+   │
+ 3 │     x.0usize;
+   │       ───┬──  
+   │          ╰──── invalid suffix `usize`
+───╯
