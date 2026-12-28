@@ -7026,6 +7026,40 @@ fn debug_empty_map() {
 }
 
 #[test]
+fn debug_tuple() {
+    let s = src!(
+        r#"
+        fn main() -> String {
+            let x = (10, "hello");
+            std.debug(x)
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> RotoString>("main").unwrap();
+
+    assert_eq!(f.call(), r#"(10, "hello")"#.into());
+}
+
+#[test]
+fn debug_single_element_tuple() {
+    let s = src!(
+        r#"
+        fn main() -> String {
+            let x = (10,);
+            std.debug(x)
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> RotoString>("main").unwrap();
+
+    assert_eq!(f.call(), "(10,)".into());
+}
+
+#[test]
 fn map_insert() {
     let s = src!(
         r#"
