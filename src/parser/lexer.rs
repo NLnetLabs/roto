@@ -186,6 +186,7 @@ impl<'s> Lexer<'s> {
             [b'!', b'='] => Token::BangEq,
             [b'&', b'&'] => Token::AmpAmp,
             [b'|', b'|'] => Token::PipePipe,
+            [b'|', b'>'] => Token::PipeAngleRight,
             [b'>', b'='] => Token::AngleRightEq,
             [b'<', b'='] => Token::AngleLeftEq,
             [b'-', b'>'] => Token::Arrow,

@@ -107,6 +107,7 @@ impl Highlighter<'_> {
                 | Token::QuestionMark
                 | Token::Pipe
                 | Token::PipePipe
+                | Token::PipeAngleRight
                 | Token::FatArrow
                 | Token::Eq
                 | Token::EqEq

@@ -7063,3 +7063,47 @@ fn map_compaction() {
 
     assert!(f.call());
 }
+
+#[test]
+fn pipe1() {
+    let s = src!(
+        r#"
+        fn half(x: i32) -> i32? {
+            if x % 2 == 0 { Some(x / 2) } else { None }
+        }
+
+        fn sub(x: i32, y: i32) -> i32 { x - y }
+
+        fn double(x: i32) -> i32 { 2 * x }
+
+        fn main(x: i32) -> i32? {
+            let y = x + 1 |> half()? |> sub(10);
+            y |> double |> Some
+        }
+    "#
+    );
+
+    let mut p = compile(s);
+
+    let main = p.get_function::<fn(i32) -> Option<i32>>("main").unwrap();
+    assert_eq!(main.call(3), Some(-16));
+    assert_eq!(main.call(4), None);
+}
+
+#[test]
+fn pipe2() {
+    let s = src!(
+        r#"
+        fn greet(name: String) -> String {
+            "Hello, " |> String.append(name) |> String.append("!")
+        }
+    "#
+    );
+
+    let mut p = compile(s);
+
+    let greet = p
+        .get_function::<fn(RotoString) -> RotoString>("greet")
+        .unwrap();
+    assert_eq!(greet.call("Roto".into()), "Hello, Roto!".into());
+}

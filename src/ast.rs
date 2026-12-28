@@ -141,6 +141,32 @@ pub enum TypeExpr {
     Record(RecordType),
 }
 
+/// A pipe expression: `input |> function(args)`
+#[derive(Clone, Debug)]
+pub struct Pipe {
+    /// The value before `|>`
+    pub input: Box<Meta<Expr>>,
+
+    /// The id of the `|>` token
+    pub op_id: MetaId,
+
+    /// The function that is called
+    pub function: Meta<Path>,
+
+    /// The arguments in parentheses
+    pub args: Option<Meta<Vec<Meta<Expr>>>>,
+}
+
+impl Pipe {
+    /// The arguments in parentheses, without the piped input
+    pub fn args_slice(&self) -> &[Meta<Expr>] {
+        match &self.args {
+            Some(args) => args,
+            None => &[],
+        }
+    }
+}
+
 /// A Roto expression
 #[derive(Clone, Debug)]
 pub enum Expr {
@@ -225,6 +251,9 @@ pub enum Expr {
 
     /// Parentheses
     Parentheses(Box<Meta<Expr>>),
+
+    /// A pipe expression, e.g. `input |> function(args)`
+    Pipe(Pipe),
 }
 
 #[derive(Clone, Debug)]

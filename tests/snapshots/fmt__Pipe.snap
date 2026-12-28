@@ -1,0 +1,10 @@
+---
+source: tests/fmt.rs
+expression: formatted
+---
+fn main() {
+    let a = x |> f;
+    let b = x |> f() |> g(1, 2);
+    let c = x |> f |> String.append("b");
+    x |> Some
+}

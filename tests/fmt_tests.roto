@@ -423,3 +423,49 @@ fn main() {
 	import foofoofoofoofoo.{barbarbarbarbar, bazbazbazbazbaz, quxquxquxquxqux, blablablablabla};
 	bar(1);
 }
+
+// ====
+// Pipe
+// ====
+
+fn main() {
+	let a = x|>f;
+	let b = x   |>   f(  )  |>  g( 1,2 );
+	let c = x
+		|> f
+		|> String.append("b");
+	x |> Some
+}
+
+// =========
+// Long pipe
+// =========
+
+fn main() {
+	let out = input |> long_name_first |> long_name_second |> function("Argument") |> long_function_name(42);
+	let out = input |> some_function(first_long_argument, second_long_argument, third_long_argument);
+}
+
+// =============================
+// Long pipe with question marks
+// =============================
+
+fn main() {
+	let a = some_long_input_name |> first_function(argument)? |> second_function? |> third(1);
+	let b = some_long_input_name |> first_function(argument)? |> second_function |> third(1)?;
+	let c = x? |> f()? // first
+		|> g? // second
+		|> h;
+	let d = x? |> f()?? |> g;
+}
+
+// =========================
+// Pipe with other operators
+// =========================
+
+fn main() {
+	let a = x + 1|>f == y&&!(z|>g);
+	let b = (x|>f(1))+1;
+	let c = x|>f()?|>g?;
+	let d = x|>f().len();
+}

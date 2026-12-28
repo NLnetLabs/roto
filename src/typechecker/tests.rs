@@ -1622,3 +1622,24 @@ fn constant_uses_context_very_indirectly() {
 
     typecheck_with_runtime(s, rt).unwrap_err();
 }
+
+#[test]
+fn pipe_errors() {
+    let s = src!(
+        "
+        fn double(x: i32) -> i32 { 2 * x }
+        fn main() -> i32 { true |> double }
+        "
+    );
+    assert!(typecheck(s).is_err());
+
+    let s = src!(
+        "
+        fn main() -> i32 {
+            let y = 1;
+            3 |> y
+        }
+        "
+    );
+    assert!(typecheck(s).is_err());
+}

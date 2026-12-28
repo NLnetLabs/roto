@@ -1,0 +1,19 @@
+---
+source: tests/fmt.rs
+expression: formatted
+---
+fn main() {
+    let a = some_long_input_name
+        |> first_function(argument)?
+        |> second_function?
+        |> third(1);
+    let b = some_long_input_name
+        |> first_function(argument)?
+        |> second_function
+        |> third(1)?;
+    let c = x?
+        |> f()? // first
+        |> g? // second
+        |> h;
+    let d = x? |> f()?? |> g;
+}

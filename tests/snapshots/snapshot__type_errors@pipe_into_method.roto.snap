@@ -1,0 +1,14 @@
+---
+source: tests/snapshot.rs
+expression: string
+input_file: tests/scripts/type_errors/pipe_into_method.roto
+---
+Error: Type error: cannot pipe into method `append` on a value
+   ╭─[ tests/scripts/type_errors/pipe_into_method.roto:3:11 ]
+   │
+ 3 │     "b" |> s.append()
+   │              ───┬──  
+   │                 ╰──── cannot pipe into this method
+   │ 
+   │ Note: call the method directly: write `x.m(a, b)` instead of `a |> x.m(b)`
+───╯

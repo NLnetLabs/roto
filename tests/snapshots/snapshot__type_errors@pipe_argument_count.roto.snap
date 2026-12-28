@@ -1,0 +1,14 @@
+---
+source: tests/snapshot.rs
+expression: string
+input_file: tests/scripts/type_errors/pipe_argument_count.roto
+---
+Error: Type error: function `double` takes 1 arguments but 2 arguments were given
+   ╭─[ tests/scripts/type_errors/pipe_argument_count.roto:6:7 ]
+   │
+ 6 │     3 |> double(1)
+   │          ───┬──  
+   │             ╰──── takes 1 arguments but 2 arguments were given
+   │ 
+   │ Note: the value before `|>` is the first argument
+───╯

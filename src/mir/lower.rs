@@ -482,6 +482,40 @@ impl<'r> Lowerer<'r> {
         }
     }
 
+    fn pipe(&mut self, id: MetaId, pipe: &ast::Pipe) -> Value {
+        let input_ty = self.type_info.type_of(pipe.input.id);
+        let input = self.expr(&pipe.input);
+        let args = pipe.args_slice();
+
+        match self.type_info.path_kind(&pipe.function).clone() {
+            ResolvedPath::Function { .. } => {
+                let func = self.type_info.function(id).clone();
+                self.normalized_function_call(
+                    &func,
+                    Some((input, input_ty)),
+                    args,
+                )
+            }
+            ResolvedPath::EnumConstructor { variant, .. } => {
+                let ty = self.type_info.type_of(id);
+                let ty = self.type_info.convert(&ty);
+                let mut values =
+                    vec![(input, self.type_info.convert(&input_ty))];
+                for arg in args {
+                    let arg_ty = self.type_info.type_of(arg);
+                    values.push((
+                        self.expr(arg),
+                        self.type_info.convert(&arg_ty),
+                    ));
+                }
+                self.make_enum(ty, variant.name, &values)
+            }
+            ResolvedPath::Method { .. } | ResolvedPath::Value(_) => {
+                ice!("the type checker rejects these after `|>`")
+            }
+        }
+    }
+
     fn expr(&mut self, expr: &Meta<ast::Expr>) -> Value {
         let id = expr.id;
         match &**expr {
@@ -517,6 +551,7 @@ impl<'r> Lowerer<'r> {
             ast::Expr::For(name, expr, body) => self.r#for(name, expr, body),
             ast::Expr::QuestionMark(expr) => self.question_mark(expr),
             ast::Expr::FString(parts) => self.f_string(parts),
+            ast::Expr::Pipe(pipe) => self.pipe(id, pipe),
         }
     }
 

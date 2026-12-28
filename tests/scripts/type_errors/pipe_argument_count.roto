@@ -1,0 +1,7 @@
+fn double(x: i32) -> i32 {
+	2 * x
+}
+
+fn foo() -> i32 {
+	3 |> double(1)
+}
