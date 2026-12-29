@@ -1,0 +1,14 @@
+---
+source: tests/snapshot.rs
+expression: string
+input_file: tests/scripts/parse_errors/comparison_chain.roto
+---
+Error: Parse error: `==` cannot be chained with `==`
+   ╭─[ tests/scripts/parse_errors/comparison_chain.roto:2:19 ]
+   │
+ 2 │     true == false == false;
+   │                   ─┬  
+   │                    ╰── cannot be chained with `==`
+   │ 
+   │ Note: Try to disambiguate the expression with parentheses.
+───╯
