@@ -292,32 +292,7 @@ impl TypeChecker {
                 self.unify(&ctx.expected_type, field_ty, field_idx.id, None)?;
                 Ok(diverges)
             }
-            Assign(p, e) => {
-                self.unify(&ctx.expected_type, &Type::unit(), id, None)?;
-
-                let resolved_path =
-                    self.resolve_expression_path(scope, ctx, p)?;
-                self.type_info
-                    .path_kinds
-                    .insert(p.id, resolved_path.clone());
-                let ResolvedPath::Value(path_value) = resolved_path else {
-                    return Err(
-                        self.error_cannot_assign_to_this_expression(p)
-                    );
-                };
-                if let ValueKind::Constant = path_value.kind {
-                    return Err(self.error_cannot_assign_to_constant(
-                        p,
-                        path_value.name.ident,
-                    ));
-                }
-
-                let ty = path_value.final_type();
-                let ctx = ctx.with_type(ty);
-                let diverges = self.expr(scope, &ctx, e)?;
-                Ok(diverges)
-            }
-            CompoundAssign(c) => {
+            Assign(c) => {
                 self.unify(&ctx.expected_type, &Type::unit(), id, None)?;
 
                 let resolved_path =
@@ -341,11 +316,15 @@ impl TypeChecker {
                 let ctx = ctx.with_type(ty);
 
                 let op = match c.op.node {
-                    ast::CompoundAssignOp::Add => ast::BinOp::Add,
-                    ast::CompoundAssignOp::Sub => ast::BinOp::Sub,
-                    ast::CompoundAssignOp::Mul => ast::BinOp::Mul,
-                    ast::CompoundAssignOp::Div => ast::BinOp::Div,
-                    ast::CompoundAssignOp::Mod => ast::BinOp::Mod,
+                    ast::AssignOp::Eq => {
+                        let diverges = self.expr(scope, &ctx, &c.expr)?;
+                        return Ok(diverges);
+                    }
+                    ast::AssignOp::Add => ast::BinOp::Add,
+                    ast::AssignOp::Sub => ast::BinOp::Sub,
+                    ast::AssignOp::Mul => ast::BinOp::Mul,
+                    ast::AssignOp::Div => ast::BinOp::Div,
+                    ast::AssignOp::Mod => ast::BinOp::Mod,
                 };
                 let left = Meta {
                     id: c.path_expr_id,

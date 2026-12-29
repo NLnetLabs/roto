@@ -67,7 +67,7 @@ button.copybtn {
   &:has(div.test-error) {
     border-left: 0.2rem solid var(--color-admonition-title--warning);
   }
-  
+
   &:has(div.test-error) span.lang-tag {
     top: calc(1em + 17px);
   }
@@ -134,12 +134,40 @@ body[data-theme="dark"] .only-light {
 
 @media (prefers-color-scheme: light) {
   body[data-theme="auto"] .only-dark {
-    display: none; 
-  } 
+    display: none;
+  }
 }
 
 @media (prefers-color-scheme: dark) {
   body[data-theme="auto"] .only-light {
-    display: none; 
-  } 
+    display: none;
+  }
+}
+
+.quick-link-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1em;
+
+    & > a {
+        display: block;
+        padding: 1em 0em 1em 1em;
+        background: var(--color-sidebar-background);
+        text-decoration: none;
+        border-radius: 0.2rem;
+        border-left: .2rem solid var(--color-link);
+        box-shadow: 0 .2rem .5rem rgba(0,0,0,.05),0 0 .0625rem rgba(0,0,0,.1);
+        font-weight: bold;
+        color: var(--color-content-foreground);
+
+        &:hover {
+            background: var(--color-background-hover);
+        }
+    }
+}
+
+@media (max-width: 20em) {
+    .quick-link-grid {
+        grid-template-columns: 1fr;
+    }
 }

@@ -7403,3 +7403,22 @@ fn float_like_tuple_index() {
 
     assert_eq!(f.call(), 10);
 }
+
+#[test]
+fn chain_assignment() {
+    let s = src!(
+        r#"
+        fn main() -> i32 {
+            let x = ();
+            let y = 20;
+            x = (y += 20);
+            y
+        }
+    "#
+    );
+
+    let mut p = compile(s);
+
+    let f = p.get_function::<fn() -> i32>("main").unwrap();
+    assert_eq!(f.call(), 40);
+}

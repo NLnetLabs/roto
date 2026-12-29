@@ -4,10 +4,10 @@ use inetnum::asn::Asn;
 
 use crate::{
     ast::{
-        BinOp, Block, CompoundAssign, CompoundAssignOp, Expr, FStringPart,
-        FloatType, Identifier, ImportPath, IntType, Literal, Match, MatchArm,
-        Path, Pattern, Pipe, Record, RecordField, RecordFieldType,
-        RecordType, ReturnKind, Stmt, TypeExpr,
+        Assign, AssignOp, BinOp, Block, Expr, FStringPart, FloatType,
+        Identifier, ImportPath, IntType, Literal, Match, MatchArm, Path,
+        Pattern, Pipe, Record, RecordField, RecordFieldType, RecordType,
+        ReturnKind, Stmt, TypeExpr,
     },
     parser::{
         ParseError,
@@ -245,48 +245,27 @@ impl Parser<'_, '_> {
     /// Parse an assignment expression
     fn assign_expr(&mut self, r: Restrictions) -> ParseResult<Meta<Expr>> {
         let left = self.binop_expr(None, r)?;
-        if self.next_is(Token::Eq) {
-            let Expr::Path(path) = &*left else {
-                return Err(ParseError::custom(
-                    "left-hand side of an assignment must be a single identifier",
-                    "cannot assign to this expression",
-                    self.get_span(&left),
-                ).into());
-            };
-            let right = self.binop_expr(None, r)?;
-            let span = self.merge_spans(&left, &right);
-            Ok(self
-                .spans
-                .add(span, Expr::Assign(path.clone(), Box::new(right))))
-        } else if self.peek_is(Token::PlusEq) {
-            let (_, span) = self.next()?;
-            let op = self.spans.add(span, CompoundAssignOp::Add);
-            self.compound_assign_expr(left, op, r)
-        } else if self.peek_is(Token::MinusEq) {
-            let (_, span) = self.next()?;
-            let op = self.spans.add(span, CompoundAssignOp::Sub);
-            self.compound_assign_expr(left, op, r)
-        } else if self.peek_is(Token::StarEq) {
-            let (_, span) = self.next()?;
-            let op = self.spans.add(span, CompoundAssignOp::Mul);
-            self.compound_assign_expr(left, op, r)
-        } else if self.peek_is(Token::SlashEq) {
-            let (_, span) = self.next()?;
-            let op = self.spans.add(span, CompoundAssignOp::Div);
-            self.compound_assign_expr(left, op, r)
-        } else if self.peek_is(Token::PercentEq) {
-            let (_, span) = self.next()?;
-            let op = self.spans.add(span, CompoundAssignOp::Mod);
-            self.compound_assign_expr(left, op, r)
-        } else {
-            Ok(left)
-        }
+        let Some(peeked) = self.peek() else {
+            return Ok(left);
+        };
+        let op = match peeked {
+            Token::Eq => AssignOp::Eq,
+            Token::PlusEq => AssignOp::Add,
+            Token::MinusEq => AssignOp::Sub,
+            Token::StarEq => AssignOp::Mul,
+            Token::SlashEq => AssignOp::Div,
+            Token::PercentEq => AssignOp::Mod,
+            _ => return Ok(left),
+        };
+        let (_, span) = self.next()?;
+        let op = self.spans.add(span, op);
+        self.compound_assign_expr(left, op, r)
     }
 
     fn compound_assign_expr(
         &mut self,
         left: Meta<Expr>,
-        op: Meta<CompoundAssignOp>,
+        op: Meta<AssignOp>,
         r: Restrictions,
     ) -> ParseResult<Meta<Expr>> {
         let right = self.binop_expr(None, r)?;
@@ -304,9 +283,29 @@ impl Parser<'_, '_> {
         // Generate an ID for the hidden binary operation
         let binop_id = self.add_span(span, ()).id;
 
+        // This check is not strictly necessary but creates a nicer error message
+        // than if we don't have it.
+        if let Some(
+            Token::Eq
+            | Token::PlusEq
+            | Token::MinusEq
+            | Token::StarEq
+            | Token::SlashEq
+            | Token::PercentEq,
+        ) = self.peek()
+        {
+            let (t, span) = self.next()?;
+            return Err(ParseError::custom(
+                format!("`{op}` cannot be chained with `{t}`"),
+                format!("cannot be chained with `{op}`"),
+                span,
+            )
+            .into());
+        }
+
         Ok(self.spans.add(
             span,
-            Expr::CompoundAssign(CompoundAssign {
+            Expr::Assign(Assign {
                 binop_id,
                 path_expr_id: left.id,
                 path,

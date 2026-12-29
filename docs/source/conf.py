@@ -65,6 +65,7 @@ extensions = [
 ]
 
 myst_enable_extensions = ['colon_fence', 'attrs_block', "deflist"]
+myst_ref_domains = ["roto"]
 
 test_code_output = "../tests/doctests.json"
 autosectionlabel_prefix_document = True

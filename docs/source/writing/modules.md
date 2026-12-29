@@ -14,11 +14,9 @@ root of your module tree (or your _package_, hence the name). Put your
 `main` function in this file. Any files ending in `.roto` next to it will become
 submodules of `pkg`.
 
-If you add a directory containing a file called `lib.pkg`, that will also become
+If you add a directory containing a file called `mod.roto`, that will also become
 a submodule and any Roto files within it will be considered submodules of that module.
 You can keep going like this as far as you want.
-
-@todo the example doesn't contain a `lib.pkg` file, but it should to show how that works.
 
 Say we have a folder `my_roto_project` containing the following files:
 
@@ -26,7 +24,7 @@ Say we have a folder `my_roto_project` containing the following files:
 my_roto_project
 ├── bar
 │   ├── baz.roto
-│   └── lib.roto
+│   └── mod.roto
 ├── foo.roto
 └── pkg.roto
 ```

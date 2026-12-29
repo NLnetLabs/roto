@@ -227,12 +227,7 @@ pub enum Expr {
     /// An assignment expression
     // TODO: Arbitrary place expressions should be allowed at some point, but
     //       for now that's not supported.
-    Assign(Meta<Path>, Box<Meta<Expr>>),
-
-    /// An assignment expression
-    // TODO: Arbitrary place expressions should be allowed at some point, but
-    //       for now that's not supported.
-    CompoundAssign(CompoundAssign),
+    Assign(Assign),
 
     /// A binary operator expression
     ///
@@ -264,11 +259,11 @@ pub enum Expr {
 }
 
 #[derive(Clone, Debug)]
-pub struct CompoundAssign {
+pub struct Assign {
     pub binop_id: MetaId,
     pub path_expr_id: MetaId,
     pub path: Meta<Path>,
-    pub op: Meta<CompoundAssignOp>,
+    pub op: Meta<AssignOp>,
     pub expr: Box<Meta<Expr>>,
 }
 
@@ -433,12 +428,30 @@ impl Display for FloatType {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CompoundAssignOp {
+pub enum AssignOp {
+    Eq,
     Add,
     Sub,
     Mul,
     Div,
     Mod,
+}
+
+impl std::fmt::Display for AssignOp {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{}",
+            match self {
+                AssignOp::Eq => "=",
+                AssignOp::Add => "+=",
+                AssignOp::Sub => "-=",
+                AssignOp::Mul => "*=",
+                AssignOp::Div => "/=",
+                AssignOp::Mod => "&=",
+            }
+        )
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

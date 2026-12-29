@@ -1,0 +1,6 @@
+fn main() {
+    let x = ();
+    let y = 20;
+    x = y += 20;
+    y
+}
