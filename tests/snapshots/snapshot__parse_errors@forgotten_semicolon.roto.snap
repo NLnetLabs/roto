@@ -1,0 +1,18 @@
+---
+source: tests/snapshot.rs
+expression: string
+input_file: tests/scripts/parse_errors/forgotten_semicolon.roto
+---
+Error: Parse error: expected ; but got 'x'
+   ╭─[ tests/scripts/parse_errors/forgotten_semicolon.roto:3:5 ]
+   │
+ 3 │     x + 1
+   │     ┬  
+   │     ╰── expected ;
+   │
+   ├─[ tests/scripts/parse_errors/forgotten_semicolon.roto:3:5 ]
+   │
+ 2 │     let x = 1
+   │              ┬  
+   │              ╰── hint: add `;` here
+───╯

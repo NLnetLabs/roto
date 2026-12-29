@@ -11,6 +11,8 @@ use crate::{
     },
     parser::{
         ParseError,
+        error::Hint,
+        meta::MetaId,
         precedence::{Associativity, Operator},
     },
 };
@@ -58,12 +60,12 @@ impl Parser<'_, '_> {
 
             if self.peek_is(Token::Keyword(Keyword::Import)) {
                 let paths = self.import()?;
-                self.take(Token::SemiColon)?;
+                self.semicolon(paths.id)?;
                 let span = self.get_span(&paths);
                 stmts.push(self.spans.add(span, Stmt::Import(paths)));
             } else if self.peek_is(Token::Keyword(Keyword::Let)) {
                 let stmt = self.let_stmt()?;
-                self.take(Token::SemiColon)?;
+                self.semicolon(stmt.id)?;
                 stmts.push(stmt)
             }
             // Edge case: if and match don't have to end in a semicolon
@@ -157,13 +159,8 @@ impl Parser<'_, '_> {
                 self.next_is(Token::SemiColon);
             } else {
                 let expr = self.expr()?;
-                if self.next_is(Token::SemiColon) {
-                    let stmt = Meta {
-                        id: expr.id,
-                        node: Stmt::Expr(expr),
-                    };
-                    stmts.push(stmt);
-                } else {
+
+                if self.peek_is(Token::CurlyRight) {
                     let end = self.take(Token::CurlyRight)?;
                     let span = start.merge(end);
                     return Ok(self.spans.add(
@@ -173,9 +170,31 @@ impl Parser<'_, '_> {
                             last: Some(Box::new(expr)),
                         },
                     ));
+                } else {
+                    self.semicolon(expr.id)?;
+                    let stmt = Meta {
+                        id: expr.id,
+                        node: Stmt::Expr(expr),
+                    };
+                    stmts.push(stmt);
                 }
             };
         }
+    }
+
+    /// Parse a semicolon and insert a hint if that fails.
+    pub(super) fn semicolon(&mut self, prev: MetaId) -> ParseResult<()> {
+        if let Err(mut e) = self.take(Token::SemiColon) {
+            let mut span = self.spans.get(prev);
+            span.start = span.end;
+            span.end += 1;
+            e.hints.push(Hint {
+                location: span,
+                text: "hint: add `;` here".into(),
+            });
+            return Err(e);
+        }
+        Ok(())
     }
 
     /// Parse a `let` statement

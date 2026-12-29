@@ -1,0 +1,18 @@
+---
+source: tests/snapshot.rs
+expression: string
+input_file: tests/scripts/parse_errors/forgotten_semicolon_after_import.roto
+---
+Error: Parse error: expected ; but got 'import'
+   ╭─[ tests/scripts/parse_errors/forgotten_semicolon_after_import.roto:2:1 ]
+   │
+ 2 │ import baz.quux
+   │ ───┬──  
+   │    ╰──── expected ;
+   │
+   ├─[ tests/scripts/parse_errors/forgotten_semicolon_after_import.roto:2:1 ]
+   │
+ 1 │ import foo.bar
+   │               ┬  
+   │               ╰── hint: add `;` here
+───╯
