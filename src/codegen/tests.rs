@@ -6191,6 +6191,50 @@ fn list_inequality() {
 }
 
 #[test]
+fn unit_field_equality() {
+    let s = src!(
+        r#"
+        record Foo {
+            x: i32,
+            u: (),
+        }
+
+        fn main(x: i32) -> bool {
+            Foo { x: 1, u: () } == Foo { x: x, u: () }
+        }
+        "#
+    );
+
+    let mut p = compile(s);
+    let f = p.get_function::<fn(i32) -> bool>("main").unwrap();
+
+    assert!(f.call(1));
+    assert!(!f.call(2));
+}
+
+#[test]
+fn unit_variant_field_equality() {
+    let s = src!(
+        r#"
+        enum Foo {
+            A((), i32),
+            B,
+        }
+
+        fn main(x: i32) -> bool {
+            Foo.A((), 1) == Foo.A((), x)
+        }
+        "#
+    );
+
+    let mut p = compile(s);
+    let f = p.get_function::<fn(i32) -> bool>("main").unwrap();
+
+    assert!(f.call(1));
+    assert!(!f.call(2));
+}
+
+#[test]
 fn anonymous_record_equality() {
     let s = src!(
         r#"
