@@ -1061,7 +1061,7 @@ fn int_var() {
 
 #[test]
 fn issue_52() {
-    #[derive(Clone, Hash, PartialEq, Eq)]
+    #[derive(Clone, Hash, PartialEq, Eq, Debug)]
     struct Foo {
         _x: i32,
     }
@@ -1092,7 +1092,7 @@ fn issue_52() {
 
 #[test]
 fn register_with_non_registered_type() {
-    #[derive(Clone, Hash, PartialEq, Eq)]
+    #[derive(Clone, Hash, PartialEq, Eq, Debug)]
     struct Foo {
         _x: i32,
     }
@@ -3605,12 +3605,12 @@ fn return_vec() {
 
 #[test]
 fn name_collision() {
-    #[derive(Clone, Hash, PartialEq)]
+    #[derive(Clone, Hash, PartialEq, Debug)]
     struct A {
         _x: u32,
     }
 
-    #[derive(Clone, Hash, PartialEq)]
+    #[derive(Clone, Hash, PartialEq, Debug)]
     struct B {
         _x: u32,
     }
@@ -3973,7 +3973,7 @@ fn let_declaration_is_by_value() {
 
 #[test]
 fn sigill() {
-    #[derive(PartialEq, Hash)]
+    #[derive(PartialEq, Hash, Debug)]
     struct Arcane(Arc<()>);
 
     impl Clone for Arcane {
@@ -4389,7 +4389,7 @@ fn register_type_in_module() {
     "#
     );
 
-    #[derive(Clone, Hash, PartialEq)]
+    #[derive(Clone, Hash, PartialEq, Debug)]
     struct Foo(u32);
 
     let rt = Runtime::from_lib(library! {
@@ -6553,7 +6553,7 @@ fn runtime_type_constant() {
        "#
     );
 
-    #[derive(Clone, Hash, PartialEq)]
+    #[derive(Clone, Hash, PartialEq, Debug)]
     struct Foo {
         x: i32,
     }
@@ -6589,7 +6589,7 @@ fn zero_sized_registered_type() {
        "#
     );
 
-    #[derive(Clone, Hash, PartialEq)]
+    #[derive(Clone, Hash, PartialEq, Debug)]
     struct Foo {}
 
     let lib = library! {
@@ -6832,7 +6832,7 @@ fn get_functions_by_signature() {
 fn module_type_in_args() {
     let s = src!("fn module_type_in_arg(request: dummy.Dummy) {}");
 
-    #[derive(Clone, Hash, PartialEq)]
+    #[derive(Clone, Hash, PartialEq, Debug)]
     struct Dummy;
 
     let dummy_lib = library! {
@@ -6908,6 +6908,121 @@ fn hash_tests() {
     let s = src!("fn main() -> u64 { std.hash(()) }");
     let f = compile(s).get_function::<fn() -> u64>("main").unwrap();
     assert_eq!(f.call(), hash(()));
+}
+
+#[test]
+fn debug_primitives() {
+    let s = src!(
+        r#"
+        fn main() -> String {
+            std.debug({
+                int: -5,
+                float: 1.0,
+                bool: true,
+                char: '\n',
+                string: "a\"b",
+                asn: AS65000,
+                ip: 192.0.2.1,
+                prefix: 192.0.2.0/24,
+                unit: (),
+            })
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> RotoString>("main").unwrap();
+
+    assert_eq!(
+        f.call(),
+        r#"{ int: -5, float: 1.0, bool: true, char: '\n', string: "a\"b", asn: AS65000, ip: 192.0.2.1, prefix: 192.0.2.0/24, unit: () }"#.into()
+    );
+}
+
+#[test]
+fn debug_record() {
+    let s = src!(
+        "
+        record Empty {}
+        record Foo { y: i32, x: Empty }
+
+        fn main() -> String {
+            std.debug(Foo { x: Empty {}, y: 1 })
+        }
+        "
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> RotoString>("main").unwrap();
+
+    assert_eq!(f.call(), "{ y: 1, x: {} }".into());
+}
+
+#[test]
+fn debug_enum() {
+    let s = src!(
+        r#"
+        enum Foo { A, B(u8, String) }
+
+        fn main(choice: bool) -> String {
+            std.debug(if choice { Foo.A } else { Foo.B(1, "b") })
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn(bool) -> RotoString>("main").unwrap();
+
+    assert_eq!(f.call(true), "A".into());
+    assert_eq!(f.call(false), r#"B(1, "b")"#.into());
+}
+
+#[test]
+fn debug_list() {
+    let s = src!("fn main() -> String { std.debug([[1, 2], []]) }");
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> RotoString>("main").unwrap();
+
+    assert_eq!(f.call(), "[[1, 2], []]".into());
+}
+
+#[test]
+fn debug_map() {
+    let s = src!(
+        r#"
+        fn main() -> String {
+            let map = Map.new();
+            map.insert("A", 1);
+            map.insert("B", 2);
+            map.insert("C", 3);
+            map.remove("A");
+            std.debug(map)
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> RotoString>("main").unwrap();
+
+    assert_eq!(f.call(), r#"{"B": 2, "C": 3}"#.into());
+}
+
+#[test]
+fn debug_empty_map() {
+    let s = src!(
+        "
+        fn main() -> String {
+            let map: Map[String, i32] = Map.new();
+            std.debug(map)
+        }
+        "
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> RotoString>("main").unwrap();
+
+    assert_eq!(f.call(), "{}".into());
 }
 
 #[test]

@@ -52,7 +52,7 @@ fn invalid_static_method_name() {
 #[test]
 #[should_panic]
 fn invalid_clone_type_name() {
-    #[derive(Clone, Hash, PartialEq)]
+    #[derive(Clone, Hash, PartialEq, Debug)]
     struct Foo;
 
     let _ = library! {
@@ -63,7 +63,7 @@ fn invalid_clone_type_name() {
 #[test]
 #[should_panic]
 fn invalid_copy_type_name() {
-    #[derive(Clone, Copy, Hash, PartialEq)]
+    #[derive(Clone, Copy, Hash, PartialEq, Debug)]
     struct Foo;
 
     let _ = library! {

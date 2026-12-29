@@ -558,30 +558,26 @@ impl<'r> Session<'r> {
     /// Evaluate the expression in `line`. Returns its value as text, for the
     /// caller to print, or `None` if it has none to show.
     ///
-    /// A value that can't be converted to a string is reported as an error
-    /// after the expression has run, so its side effects have happened.
+    /// The text comes from the `to_string` method of the value's type, or
+    /// from `std.debug` if the type has none.
     fn eval(&mut self, line: &str) -> Result<Option<String>, RotoReport> {
         let mut p = self.probe(line)?;
         if p.diverges {
             return Err(custom_report("Expression diverges: do nothing"));
         }
 
-        let printable = has_to_string(&mut p.checked.type_info, &p.ty);
-        let warning = (!printable && !matches!(p.ty, Type::Unit)).then(|| {
-            custom_report(format!(
-                "Warning: Expression result has type '{}' and can't be converted to string",
-                p.ty.display(p.checked.main_scope, &p.checked.type_info)
-            ))
-        });
+        let wrapper = if matches!(p.ty, Type::Unit) {
+            None
+        } else if has_to_string(&mut p.checked.type_info, &p.ty) {
+            Some(wrap::Wrapper::Print)
+        } else {
+            Some(wrap::Wrapper::Debug)
+        };
 
-        // The print wrapper can reject input that `probe` accepted: a
+        // The wrappers that print can reject input that `probe` accepted: a
         // `return` in it returns `()` where the wrapper returns a `String`.
         // Such input runs as it is, without printing.
-        let print = if printable {
-            self.check_input(line, wrap::Wrapper::Print).ok()
-        } else {
-            None
-        };
+        let print = wrapper.and_then(|w| self.check_input(line, w).ok());
         let (checked, printed) = match print {
             Some((checked, _)) => (checked, true),
             None => (p.checked, false),
@@ -600,10 +596,7 @@ impl<'r> Session<'r> {
         };
         self.modules.push(pkg.shared_data());
 
-        match warning {
-            Some(warning) => Err(warning),
-            None => Ok(text),
-        }
+        Ok(text)
     }
 
     /// Format the session as Roto lines: imports, then declarations and
@@ -626,17 +619,17 @@ impl<'r> Session<'r> {
     }
 
     /// Format the value `name` as its declaration, `let name: T = value`,
-    /// without `= value` if it can't be converted to a string
+    /// without `= value` if it is `()`
     fn value_line(
         &mut self,
         keyword: Keyword,
         name: Identifier,
     ) -> Result<String, RotoReport> {
-        let mut p = self.probe(name.as_str())?;
+        let p = self.probe(name.as_str())?;
         let ty_text =
             p.ty.display(p.checked.main_scope, &p.checked.type_info)
                 .to_string();
-        if !has_to_string(&mut p.checked.type_info, &p.ty) {
+        if matches!(p.ty, Type::Unit) {
             return Ok(format!("{keyword} {name}: {ty_text}"));
         }
         // A name can't diverge or `return`, so `eval` prints it

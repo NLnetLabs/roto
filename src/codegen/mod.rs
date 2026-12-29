@@ -341,8 +341,11 @@ struct ModuleBuilder {
     /// Signature to use for calls to `eq`
     eq_signature: Signature,
 
-    /// Signature to use for calls to `has`
+    /// Signature to use for calls to `hash`
     hash_signature: Signature,
+
+    /// Signature to use for calls to `debug`
+    debug_signature: Signature,
 
     /// Signature to use for calls to `init_string`
     init_string_signature: Signature,
@@ -371,6 +374,9 @@ struct FuncGen<'c> {
 
     /// Signature to use for calls to `hash`
     hash_signature: SigRef,
+
+    /// Signature to use for calls to `debug`
+    debug_signature: SigRef,
 
     /// Signature to use for calls to `init_string`
     init_string_signature: SigRef,
@@ -494,6 +500,10 @@ fn codegen_inner<Ctx: OptCtx>(
     hash_signature.params.push(pointer_ty);
     hash_signature.params.push(pointer_ty);
 
+    let mut debug_signature = jit.make_signature();
+    debug_signature.params.push(pointer_ty);
+    debug_signature.params.push(pointer_ty);
+
     let mut init_string_signature = jit.make_signature();
     init_string_signature.params.push(pointer_ty);
     init_string_signature.params.push(pointer_ty);
@@ -518,6 +528,7 @@ fn codegen_inner<Ctx: OptCtx>(
         clone_signature,
         eq_signature,
         hash_signature,
+        debug_signature,
         init_string_signature,
     };
 
@@ -808,6 +819,8 @@ impl ModuleBuilder {
             eq_signature: builder.import_signature(self.eq_signature.clone()),
             hash_signature: builder
                 .import_signature(self.hash_signature.clone()),
+            debug_signature: builder
+                .import_signature(self.debug_signature.clone()),
             init_string_signature: builder
                 .import_signature(self.init_string_signature.clone()),
             module: self,
@@ -1343,6 +1356,20 @@ impl<'c> FuncGen<'c> {
                     &[hasher, val],
                 );
             }
+            lir::Instruction::Debug { buf, val, debug_fn } => {
+                let (buf, _) = self.operand(buf);
+                let (val, _) = self.operand(val);
+
+                let pointer_ty = self.module.pointer_type();
+                let debug_fn = self
+                    .ins()
+                    .iconst(pointer_ty, *debug_fn as *mut u8 as usize as i64);
+                self.builder.ins().call_indirect(
+                    self.debug_signature,
+                    debug_fn,
+                    &[buf, val],
+                );
+            }
             lir::Instruction::Drop { var, drop } => {
                 if let Some(drop) = drop {
                     let (var, _) = self.operand(var);
@@ -1429,6 +1456,43 @@ impl<'c> FuncGen<'c> {
                     self.init_string_signature,
                     init_func,
                     &[to, data, len],
+                );
+            }
+            lir::Instruction::WriteStr {
+                buf,
+                string,
+                write_fn,
+            } => {
+                let data_id = self
+                    .module
+                    .inner
+                    .declare_anonymous_data(false, false)
+                    .unwrap();
+
+                let mut description = DataDescription::new();
+                description.define(string.clone().into_bytes().into());
+                self.module
+                    .inner
+                    .define_data(data_id, &description)
+                    .unwrap();
+
+                let global_value = self
+                    .module
+                    .inner
+                    .declare_data_in_func(data_id, self.builder.func);
+
+                let pointer_ty = self.module.pointer_type();
+                let write_func = self
+                    .ins()
+                    .iconst(pointer_ty, *write_fn as *mut u8 as usize as i64);
+                let data = self.ins().symbol_value(pointer_ty, global_value);
+                let len = self.ins().iconst(I32, string.len() as u64 as i64);
+
+                let (buf, _) = self.operand(buf);
+                self.builder.ins().call_indirect(
+                    self.init_string_signature,
+                    write_func,
+                    &[buf, data, len],
                 );
             }
         }

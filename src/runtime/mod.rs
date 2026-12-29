@@ -33,7 +33,7 @@ use crate::{
     },
     typechecker::scope::{DeclarationKind, ScopeType},
     value::{
-        CloneFn, DropFn, DynVal, EqFn, HashFn, Ty, TypeDescription,
+        CloneFn, DebugFn, DropFn, DynVal, EqFn, HashFn, Ty, TypeDescription,
         TypeRegistry, Value,
     },
 };
@@ -460,6 +460,15 @@ pub(crate) unsafe extern "C" fn extern_hash<T: Value>(
     <T as Value>::hash(x, hasher);
 }
 
+pub(crate) unsafe extern "C" fn extern_debug<T: Value>(
+    buf: *mut String,
+    x: *const (),
+) {
+    let buf = unsafe { &mut *buf };
+    let x = unsafe { &*x.cast::<T::Transformed>() };
+    <T as Value>::debug(x, buf);
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct RuntimeType {
     /// The name the type can be referenced by from Roto
@@ -478,6 +487,9 @@ pub(crate) struct RuntimeType {
 
     /// Hash function
     hash_fn: HashFn,
+
+    /// Debug print function
+    debug_fn: DebugFn,
 
     /// Layout of the type
     layout: Layout,
@@ -505,6 +517,10 @@ impl RuntimeType {
 
     pub fn hash_fn(&self) -> HashFn {
         self.hash_fn
+    }
+
+    pub fn debug_fn(&self) -> DebugFn {
+        self.debug_fn
     }
 
     pub fn layout(&self) -> Layout {
@@ -707,6 +723,7 @@ impl Rt {
             movability: ty.movability.clone(),
             eq_fn: ty.eq_fn,
             hash_fn: ty.hash_fn,
+            debug_fn: ty.debug_fn,
             layout: ty.layout.clone(),
             _docstring: ty.doc.clone(),
         });
@@ -1185,4 +1202,14 @@ pub(crate) unsafe extern "C" fn init_string(
     let str = unsafe { std::str::from_utf8_unchecked(slice) };
     let arc = crate::value::RotoString::from(str);
     unsafe { ptr::write(s, arc) };
+}
+
+pub(crate) unsafe extern "C" fn write_str_to_buf(
+    buf: *mut String,
+    data: *const u8,
+    len: u32,
+) {
+    let slice = unsafe { slice::from_raw_parts(data, len as usize) };
+    let str = unsafe { std::str::from_utf8_unchecked(slice) };
+    unsafe { &mut *buf }.push_str(str);
 }

@@ -1,7 +1,9 @@
 use std::hash::DefaultHasher;
 
 use crate::{
-    runtime::{extern_clone, extern_drop, extern_eq, extern_hash},
+    runtime::{
+        extern_clone, extern_debug, extern_drop, extern_eq, extern_hash,
+    },
     value::Value,
 };
 
@@ -19,6 +21,9 @@ pub type EqFn = unsafe extern "C" fn(*const T, *const T) -> bool;
 
 /// A Roto hash function
 pub type HashFn = unsafe extern "C" fn(*mut DefaultHasher, *const T);
+
+/// A Roto debug function
+pub type DebugFn = unsafe extern "C" fn(*mut String, *const T);
 
 /// Vtable of Roto values
 ///
@@ -50,6 +55,9 @@ pub struct VTable {
 
     /// Compute the hash of this value.
     pub hash_fn: HashFn,
+
+    /// Appends the debug representation to the buffer.
+    pub debug_fn: DebugFn,
 }
 
 impl VTable {
@@ -67,6 +75,8 @@ impl VTable {
 
         let hash_fn: HashFn = extern_hash::<T>;
 
+        let debug_fn: DebugFn = extern_debug::<T>;
+
         VTable {
             size: std::mem::size_of::<T>(),
             align: std::mem::align_of::<T>(),
@@ -74,6 +84,7 @@ impl VTable {
             drop_fn,
             eq_fn,
             hash_fn,
+            debug_fn,
         }
     }
 
@@ -84,6 +95,7 @@ impl VTable {
         drop_fn: Option<DropFn>,
         eq_fn: EqFn,
         hash_fn: HashFn,
+        debug_fn: DebugFn,
     ) -> Self {
         Self {
             size,
@@ -92,6 +104,7 @@ impl VTable {
             drop_fn,
             eq_fn,
             hash_fn,
+            debug_fn,
         }
     }
 

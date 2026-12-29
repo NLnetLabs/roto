@@ -249,6 +249,8 @@ pub(super) enum Wrapper {
     Main,
     /// `fn $repl_main() -> std.String { f"{<expr>}" }`
     Print,
+    /// `fn $repl_main() -> std.String { std.debug(<expr>) }`
+    Debug,
     /// `fn $repl_init() { <let>; $repl.store(<name>); }`
     Init,
 }
@@ -284,6 +286,10 @@ pub(super) fn wrap_input(
         (Wrapper::Print, ReplStmt::Expr(e)) => {
             let expr = e.id;
             (print_function(&mut b, e), expr)
+        }
+        (Wrapper::Debug, ReplStmt::Expr(e)) => {
+            let expr = e.id;
+            (debug_function(&mut b, e), expr)
         }
         (Wrapper::Init, ReplStmt::Let(let_stmt)) => {
             let Stmt::Let(ident, _, init) = &let_stmt.node else {
@@ -329,6 +335,19 @@ fn print_function(
 ) -> FunctionDeclaration {
     let ret = b.type_path(["std", "String"]);
     let text = b.fstring(expr);
+    b.function(MAIN, Some(ret), Vec::new(), Some(text))
+}
+
+/// `fn $repl_main() -> std.String { std.debug(<expr>) }`
+///
+/// For a value whose type has no `to_string` method, which an f-string
+/// rejects.
+fn debug_function(
+    b: &mut NodeBuilder<'_>,
+    expr: Meta<Expr>,
+) -> FunctionDeclaration {
+    let ret = b.type_path(["std", "String"]);
+    let text = b.call(["std", "debug"], vec![expr]);
     b.function(MAIN, Some(ret), Vec::new(), Some(text))
 }
 

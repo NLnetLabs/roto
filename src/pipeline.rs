@@ -393,6 +393,7 @@ impl<'r, Ctx: OptCtx> LoweredToMir<'r, Ctx> {
             clones_to_generate: VecDeque::new(),
             eq_to_generate: VecDeque::new(),
             hash_to_generate: VecDeque::new(),
+            debug_to_generate: VecDeque::new(),
         };
         let ir = lir::lower_to_lir(&mut ctx, ir);
 

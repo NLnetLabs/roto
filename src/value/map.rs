@@ -228,6 +228,12 @@ pub mod boundary {
         }
     }
 
+    impl<K: Value, V: Value> Map<K, V> {
+        pub(crate) fn debug_impl(&self, b: &mut String) {
+            self.inner.debug_impl(b);
+        }
+    }
+
     impl<K: Value, V: Value> Clone for Map<K, V> {
         fn clone(&self) -> Self {
             Self {
@@ -423,6 +429,49 @@ impl ErasedMap {
         }
 
         combined_hash.hash(h);
+    }
+
+    pub fn debug_impl(&self, b: &mut String) {
+        let this = self.0.lock().unwrap();
+
+        b.push('{');
+        let mut first = true;
+        for i in 0..this.cursor {
+            // SAFETY: This item is within the items array because the index
+            // is lower than the cursor.
+            let item_ptr = unsafe { this.get_item(i) };
+
+            // SAFETY: The hash pointer is valid by construction.
+            let hash = unsafe { item_ptr.hash.read() };
+            if hash == u64::MAX {
+                continue;
+            }
+
+            if !first {
+                b.push_str(", ");
+            }
+            first = false;
+
+            // SAFETY: The item is below the cursor and is not a tombstone, so the
+            // key is initialized. The debug function only reads the key through the
+            // pointer and does not take ownership of it.
+            unsafe {
+                (this.key_vtable.debug_fn)(
+                    b as *mut String,
+                    item_ptr.key.as_ptr(),
+                )
+            };
+            b.push_str(": ");
+            // SAFETY: The value is initialized for the same reason as the key. The
+            // debug function only reads the value and does not take ownership of it.
+            unsafe {
+                (this.value_vtable.debug_fn)(
+                    b as *mut String,
+                    item_ptr.value.as_ptr(),
+                )
+            };
+        }
+        b.push('}');
     }
 }
 

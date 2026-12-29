@@ -87,6 +87,12 @@ u64 <u64/index>
 :::
 
 ## Functions
+````{roto:function} debug(v: T) -> String
+Generate the debug representation of the value and return the result.
+
+This is not in the prelude, so you have to access it via `std.debug`.
+````
+
 ````{roto:function} hash(v: T) -> u64
 Hash the value and return the result.
 

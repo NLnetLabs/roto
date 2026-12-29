@@ -170,9 +170,11 @@ pub mod boundary {
     };
 
     use crate::{
-        runtime::{extern_clone, extern_drop, extern_eq, extern_hash},
+        runtime::{
+            extern_clone, extern_debug, extern_drop, extern_eq, extern_hash,
+        },
         value::{
-            EqFn, HashFn, VTable, Value,
+            DebugFn, EqFn, HashFn, VTable, Value,
             vtable::{CloneFn, DropFn},
         },
     };
@@ -199,6 +201,9 @@ pub mod boundary {
     impl<T: Value> List<T> {
         pub(crate) fn hash_impl(&self, h: &mut DefaultHasher) {
             self.inner.hash_impl(h);
+        }
+        pub(crate) fn debug_impl(&self, b: &mut String) {
+            self.inner.debug_impl(b);
         }
     }
 
@@ -269,6 +274,7 @@ pub mod boundary {
 
             let eq_fn: EqFn = extern_eq::<T::Transformed>;
             let hash_fn: HashFn = extern_hash::<T>;
+            let debug_fn: DebugFn = extern_debug::<T>;
 
             let layout = Layout::new::<T::Transformed>();
             Self {
@@ -279,6 +285,7 @@ pub mod boundary {
                     drop_fn,
                     eq_fn,
                     hash_fn,
+                    debug_fn,
                 )),
                 _phantom: PhantomData,
             }
@@ -568,6 +575,24 @@ impl ErasedList {
                 (this.vtable.hash_fn)(h as *mut DefaultHasher, elem.as_ptr())
             };
         }
+    }
+
+    pub fn debug_impl(&self, b: &mut String) {
+        let this = self.0.lock().unwrap();
+        b.push('[');
+        for i in 0..this.len() {
+            if i > 0 {
+                b.push_str(", ");
+            }
+            let elem = this.get(i).unwrap();
+
+            // SAFETY: These values are valid because they are within the length of
+            // the list.
+            unsafe {
+                (this.vtable.debug_fn)(b as *mut String, elem.as_ptr())
+            };
+        }
+        b.push(']');
     }
 }
 
@@ -1441,7 +1466,7 @@ fn array_layout(elem_layout: Layout, n: usize) -> Layout {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::AtomicUsize;
+    use std::{fmt::Debug, sync::atomic::AtomicUsize};
 
     use crate::value::{RotoString, Val};
 
@@ -1530,6 +1555,15 @@ mod tests {
         impl Hash for Counter {
             fn hash<H: std::hash::Hasher>(&self, _h: &mut H) {
                 unreachable!("we don't need this for this test")
+            }
+        }
+
+        impl Debug for Counter {
+            fn fmt(
+                &self,
+                f: &mut std::fmt::Formatter<'_>,
+            ) -> std::fmt::Result {
+                f.write_str("Counter")
             }
         }
 
