@@ -107,7 +107,12 @@ impl Lowerer<'_, '_> {
         if is_ref {
             self.call_eq_of(false, left_ptr.into(), right_ptr.into(), ty)
         } else {
-            let ir_ty = self.lower_type(ty).unwrap();
+            // Zero-sized values such as `()` are always equal,
+            // and there are no values of uninhabited types
+            // to compare.
+            let Some(ir_ty) = self.lower_type(ty) else {
+                return IrValue::Bool(true).into();
+            };
 
             let left = self.new_tmp(ir_ty);
             self.emit_read(left.clone(), left_ptr.into(), ir_ty);
