@@ -187,7 +187,6 @@ impl Parser<'_, '_> {
         if let Err(mut e) = self.take(Token::SemiColon) {
             let mut span = self.spans.get(prev);
             span.start = span.end;
-            span.end += 1;
             e.hints.push(Hint {
                 location: span,
                 text: "hint: add `;` here".into(),
@@ -1235,7 +1234,7 @@ impl Parser<'_, '_> {
             _ => {
                 let mut err = ParseError::expected(
                     "an identifier, `super`, `pkg`, `std` or `dep`",
-                    &tok,
+                    tok.clone(),
                     span,
                 );
                 if matches!(tok, Token::Keyword(_)) {
