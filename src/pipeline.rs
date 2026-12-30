@@ -180,7 +180,7 @@ impl RotoReport {
                     for hint in &error.hints {
                         let label = Label::new(self.location(hint.location))
                             .with_message(&hint.text)
-                            .with_color(Color::Yellow);
+                            .with_color(Color::Blue);
 
                         report = report.with_label(label)
                     }

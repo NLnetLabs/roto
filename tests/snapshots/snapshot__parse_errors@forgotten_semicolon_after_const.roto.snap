@@ -3,16 +3,16 @@ source: tests/snapshot.rs
 expression: string
 input_file: tests/scripts/parse_errors/forgotten_semicolon_after_const.roto
 ---
-Error: Parse error: expected ; but got 'const'
+Error: Parse error: expected `;` but got `const`
    ╭─[ tests/scripts/parse_errors/forgotten_semicolon_after_const.roto:2:1 ]
    │
  2 │ const BAR: u32 = 20;
    │ ──┬──  
-   │   ╰──── expected ;
+   │   ╰──── expected `;`
    │
    ├─[ tests/scripts/parse_errors/forgotten_semicolon_after_const.roto:2:1 ]
    │
  1 │ const FOO: u32 = 10
-   │                    ┬  
-   │                    ╰── hint: add `;` here
+   │                    │ 
+   │                    ╰─ hint: add `;` here
 ───╯

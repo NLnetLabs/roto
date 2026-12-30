@@ -120,7 +120,7 @@ impl<'source> Parser<'source, '_> {
         if next == token {
             Ok(span)
         } else {
-            Err(ParseError::expected(token, next, span).into())
+            Err(ParseError::expected(format!("`{token}`"), next, span).into())
         }
     }
 
@@ -140,8 +140,8 @@ impl<'source> Parser<'source, '_> {
         open: Token,
         close: Token,
         sep: Token,
-        mut parser: impl FnMut(&mut Self) -> ParseResult<T>,
-    ) -> ParseResult<Meta<Vec<T>>> {
+        mut parser: impl FnMut(&mut Self) -> ParseResult<Meta<T>>,
+    ) -> ParseResult<Meta<Vec<Meta<T>>>> {
         let start_span = self.take(open)?;
 
         let mut items = Vec::new();
@@ -157,7 +157,22 @@ impl<'source> Parser<'source, '_> {
         items.push(parser(self)?);
 
         // Now each field must be separated by a comma
-        while self.next_is(sep.clone()) {
+        loop {
+            if self.peek_is(close.clone()) {
+                break;
+            }
+
+            if let Err(mut e) = self.take(sep.clone()) {
+                let last_id = items.last().unwrap().id;
+                let mut span = self.spans.get(last_id);
+                span.start = span.end;
+                e.hints.push(Hint {
+                    location: span,
+                    text: format!("hint: add a `{sep}` here"),
+                });
+                return Err(e);
+            }
+
             // If we have found the curly right, we have just
             // parsed the trailing comma.
             if self.peek_is(close.clone()) {
@@ -414,7 +429,7 @@ impl Parser<'_, '_> {
                 let note = format!(
                     "`{token}` is a keyword and cannot be used as an identifier."
                 );
-                let err = ParseError::expected("an identifier", &token, span)
+                let err = ParseError::expected("an identifier", token, span)
                     .with_note(note);
                 return Err(err.into());
             }

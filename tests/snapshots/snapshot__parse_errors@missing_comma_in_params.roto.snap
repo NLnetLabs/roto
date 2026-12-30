@@ -1,0 +1,14 @@
+---
+source: tests/snapshot.rs
+expression: string
+input_file: tests/scripts/parse_errors/missing_comma_in_params.roto
+---
+Error: Parse error: expected `,` but got `bar`
+   ╭─[ tests/scripts/parse_errors/missing_comma_in_params.roto:1:18 ]
+   │
+ 1 │ fn main(foo: i32 bar: u32) {}
+   │                 │─┬─  
+   │                 ╰───── hint: add a `,` here
+   │                   │   
+   │                   ╰─── expected `,`
+───╯

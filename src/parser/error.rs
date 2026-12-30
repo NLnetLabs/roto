@@ -2,6 +2,8 @@ use std::fmt::{Debug, Display};
 
 use rustc_literal_escaper::{EscapeError, Mode};
 
+use crate::parser::token::Token;
+
 use super::meta::Span;
 
 #[derive(Clone, Debug)]
@@ -21,13 +23,14 @@ pub struct Hint {
 impl ParseError {
     pub(super) fn expected(
         expected: impl Display,
-        got: impl Display,
+        got: Token,
         span: Span,
     ) -> Self {
+        let got = format!("`{got}`");
         Self {
             kind: ParseErrorKind::Expected {
                 expected: expected.to_string(),
-                got: got.to_string(),
+                got,
             },
             location: span,
             note: None,
@@ -217,7 +220,7 @@ impl std::fmt::Display for ParseErrorKind {
             }
             Self::InvalidToken => write!(f, "invalid token"),
             Self::Expected { expected, got, .. } => {
-                write!(f, "expected {expected} but got '{got}'")
+                write!(f, "expected {expected} but got {got}")
             }
             Self::InvalidLiteral {
                 description,
@@ -227,7 +230,7 @@ impl std::fmt::Display for ParseErrorKind {
             } => {
                 write!(
                     f,
-                    "found an invalid {description} literal '{token}': {inner_error}"
+                    "found an invalid {description} literal `{token}`: {inner_error}"
                 )
             }
             Self::Custom { description, .. } => {
