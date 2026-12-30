@@ -7,7 +7,7 @@ use.
 The standard runtime doesn't even have a way to print to `stdout`, because
 the host application may not want to allow the scripts to do that. But it is
 possible to add some standard modules to the runtime. For example, there is a
-method `add_io_functions` on `Runtime` to add the `print` function.
+method [`Runtime::add_io_functions`] to add the {roto:ref}`print` function.
 
 ```rust
 use roto::Runtime;
@@ -18,18 +18,18 @@ rt.add_io_functions();
 However, Roto truly starts shining when you add your own functionality, so that
 your application becomes scriptable.
 
-We support this via `Runtime::from_lib` and `Runtime::add` in combination
-with the `library!` macro. You construct a library with that macro and then
-add it to your runtime by calling one of those methods. `Runtime::from_lib`
+We support this via [`Runtime::from_lib`] and [`Runtime::add`] in combination
+with the [`library!`] macro. You construct a library with that macro and then
+add it to your runtime by calling one of those methods. [`Runtime::from_lib`]
 is simply a convenience method for creating a new runtime and adding the library
 directly.
 
 
 ## Add Functions
 
-Even though Roto provides a standard `print` function, you might not want to
-expose that. For instance, you might want to let scripts print to a file
-instead. We can do that quite easily with the `library!` macro. Any function
+Even though Roto provides a standard {roto:ref}`print` function, you might not
+want to expose that. For instance, you might want to let scripts print to a file
+instead. We can do that quite easily with the [`library!`] macro. Any function
 declared within that macro will then become available in the scripts you
 compile.
 
@@ -72,16 +72,20 @@ Here is another example which returns a value:
 
 ## Add Types
 
-We can also add our own types to Roto. As an example, we'll add a `Range`
-type. All registered types must implement `Clone` and `PartialEq`. Every type
-you register must be wrapped in `Val<T>`, which tells Roto that it is a custom
-type and not built in.
+We can also add our own types to Roto. As an example, we'll add a `Range` type.
+Every type you register must be wrapped in [`Val<T>`], which tells Roto that it
+is a custom type and not built in.
+
+:::{note}
+All registered types must implement [`Clone`], [`Debug`], [`Hash`] and
+[`PartialEq`].
+:::
 
 ```rust
 use roto::{library, Runtime};
 use roto::value::Val;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Hash, PartialEq)]
 struct Range {
     low: i64,
     high: i64,
@@ -119,13 +123,13 @@ let res = f.call(Val(Range { low: 0, high: 99 }));
 println!("{res:?}")
 ```
 
-Note that every custom type has to be wrapped in `Val` when it's passed to
+Note that every custom type has to be wrapped in [`Val`] when it's passed to
 Roto, but otherwise it works exactly like before.
 
-The `#[copy]` attribute above specifies that the Rust type implements
-`Copy`. If the type does not implement `Copy`, you can instead annotate the
-declaration with `#[clone]`. However, you should prefer `#[copy]` to allow
-Roto to generate code that performs slightly better.
+The `#[copy]` attribute above specifies that the Rust type implements [`Copy`].
+If the type does not implement [`Copy`], you can instead annotate the
+declaration with `#[clone]`. However, you should prefer `#[copy]` to allow Roto
+to generate code that performs slightly better.
 
 ## Add Methods
 
@@ -317,9 +321,9 @@ fn foo(x: f64) -> f64 {
 
 ## Composing Libraries
 
-We are not limited to using just a single `library!` call, but we can create
+We are not limited to using just a single [`library!`] call, but we can create
 multiple libraries and compose them using the `include!` macro inside a
-`library!`. Doing so includes a library directly in another at the point where
+[`library!`]. Doing so includes a library directly in another at the point where
 the `include!` macro is used.
 
 :::{warning}
@@ -351,5 +355,16 @@ let baz = library! {
 
 ## See Also
 
-For more information, see the documentation for the
-[`library!`](https://docs.rs/roto/latest/roto/macro.library.html) macro.
+For more information, see the documentation for the [`library!`] macro.
+
+[`library!`]: https://docs.rs/roto/latest/roto/macro.library.html
+[`Clone`]: https://doc.rust-lang.org/stable/std/clone/trait.Clone.html
+[`Copy`]: https://doc.rust-lang.org/stable/std/marker/trait.Copy.html
+[`Debug`]: https://doc.rust-lang.org/stable/std/fmt/trait.Debug.html
+[`Hash`]: https://doc.rust-lang.org/stable/std/hash/trait.Hash.html
+[`PartialEq`]: https://doc.rust-lang.org/stable/std/cmp/trait.PartialEq.html
+[`Runtime::from_lib`]: https://docs.rs/roto/latest/roto/struct.Runtime.html#method.from_lib
+[`Runtime::add_io_functions`]: https://docs.rs/roto/latest/roto/struct.Runtime.html#method.add_io_functions
+[`Runtime::add`]: https://docs.rs/roto/latest/roto/struct.Runtime.html#method.add
+[`Val<T>`]: https://docs.rs/roto/latest/roto/value/struct.Val.html
+[`Val`]: https://docs.rs/roto/latest/roto/value/struct.Val.html

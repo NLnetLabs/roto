@@ -6,7 +6,7 @@ for the full explanation of these concepts.
 
 | Name                     | Example                                             | See                                                      |
 | ------------------------ | --------------------------------------------------- | -------------------------------------------------------- |
-| Comment                  | `// this is a comment`                               | {ref}`lang_comments`                                     |
+| Comment                  | `// this is a comment`                              | {ref}`lang_comments`                                     |
 | Unit                     | `()`                                                | {ref}`lang_unit`                                         |
 | Never type               | `!`                                                 | {ref}`lang_never`                                        |
 | Boolean                  | `true`, `false`                                     | {ref}`lang_booleans`, {roto:ref}`bool`                   |
@@ -15,9 +15,9 @@ for the full explanation of these concepts.
 | IP address               | `0.0.0.0`, `2001:DB8::5673:23b5`, `::`              | {roto:ref}`IpAddr`                                       |
 | AS number                | `AS1234`                                            | {roto:ref}`Asn`                                          |
 | String                   | `"hello, world!"`                                   | {ref}`lang_strings`, {roto:ref}`String`                  |
-| Format string            | `f"hello, world!"`                                  | {ref}`lang_string_formatting`                            |
+| Format string            | `f"hello, {name}!"`                                 | {ref}`lang_string_formatting`                            |
 | Optional values          | `None`, `Some(x)`                                   | {ref}`lang_optionals`                                    |
-| Results                  | `Ok(x)`, `Err(x)`                                   | {ref}`lang_result`                                    |
+| Results                  | `Ok(x)`, `Err(x)`                                   | {ref}`lang_result`                                       |
 | Anonymous record         | `{ x: 10, y: 20 }`                                  | {ref}`lang_anonymous_records`                            |
 | Named record             | `Foo { x: 10, y: 20 }`                              | {ref}`lang_named_records`                                |
 | Tuple                    | `(10, 20, 30)`                                      | {ref}`lang_tuples`                                       |

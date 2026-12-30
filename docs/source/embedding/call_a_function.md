@@ -1,16 +1,16 @@
 # Call a Roto Function
 
 Now we can start loading and compiling a Roto script. The first thing we need
-is a `Runtime`, which is the value that defines all the types and functions
-that are available to Roto. We'll start out with the most basic `Runtime` by
-calling `Runtime::new` (step 1).
+is a [`Runtime`], which is the value that defines all the types and functions
+that are available to Roto. We'll start out with the most basic [`Runtime`] by
+calling [`Runtime::new`] (step 1).
 
-We load and compile a script by calling the `Runtime::compile` method (step 2). A
-compiled script can contain many different functions, so we pick one that we
-want to extract by calling the `get_function` method, with the function type we
-expect and the name of the function (step 3).
+We load and compile a script by calling the [`Runtime::compile`] method (step
+2). A compiled script can contain many different functions, so we pick one that
+we want to extract by calling the [`get_function`] method, with the function
+type we expect and the name of the function (step 3).
 
-Finally, we call the extracted Roto function with the `call` method (step 4).
+Finally, we call the extracted Roto function with the [`call`] method (step 4).
 
 ```rust
 use roto::Runtime;
@@ -63,3 +63,9 @@ You can write functions with multiple arguments and other types as well, as long
 as the types in Rust match the types in Roto.
 
 In the next chapter, we'll expose Rust types and functions to our Roto script.
+
+[`Runtime`]: https://docs.rs/roto/latest/roto/struct.Runtime.html
+[`Runtime::new`]: https://docs.rs/roto/latest/roto/struct.Runtime.html#method.new
+[`Runtime::compile`]: https://docs.rs/roto/latest/roto/struct.Runtime.html#method.compile
+[`get_function`]: https://docs.rs/roto/latest/roto/struct.Blob.html#method.get_function
+[`call`]: https://docs.rs/roto/latest/roto/struct.TypedFunc.html#method.call

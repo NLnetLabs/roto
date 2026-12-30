@@ -916,7 +916,38 @@ A `for` loop is an expression of the type [`()`](#lang_unit). Like with `if`,
 (lang_break_continue)=
 ### Break and continue
 
-TODO
+The `break` keyword aborts the execution of the closest surrounding loop.
+
+```roto
+for x in [1, 2, 3, 4] {
+    if x == 3 {
+        break;
+    }
+    print(f"{x}");
+}
+```
+
+:::{testoutput}
+1
+2
+:::
+
+The `continue` keyword skips the rest of the current loop iteration and starts
+the next one.
+
+```roto
+for x in [1, 2, 3, 4] {
+    if x % 2 == 0 {
+        continue;
+    }
+    print(f"{x}");
+}
+```
+
+:::{testoutput}
+1
+3
+:::
 
 ## Functions
 
