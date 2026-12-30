@@ -6,6 +6,8 @@ This type can represent integers from 0 up to (and including) 65,535.
 `````
 
 
+## Methods
+
 ````{roto:method} u16.pow(self: u16, exp: u32) -> u16
 Raises a number to an integer power.
 ````

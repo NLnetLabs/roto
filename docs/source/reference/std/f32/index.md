@@ -4,6 +4,8 @@ The 32-bit floating point type.
 `````
 
 
+## Methods
+
 ````{roto:method} f32.abs(self: f32) -> f32
 Computes the absolute value of self.
 ````

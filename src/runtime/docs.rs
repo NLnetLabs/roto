@@ -231,9 +231,19 @@ impl DocTy {
 
         let (fs, cs, _, _) = Rt::split_items(&self.items);
 
+        if !cs.is_empty() {
+            writeln!(file, "## Constants")?;
+            writeln!(file)?;
+        }
         for c in &cs {
             c.print_md(&mut file)?;
         }
+
+        if !fs.is_empty() {
+            writeln!(file, "## Methods")?;
+            writeln!(file)?;
+        }
+
         for f in &fs {
             f.print_md(&mut file)?;
         }

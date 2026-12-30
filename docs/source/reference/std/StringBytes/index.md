@@ -4,6 +4,8 @@ A view into a string indexed by bytes.
 `````
 
 
+## Methods
+
 ````{roto:method} StringBytes.get(self: StringBytes, idx: u64) -> Option[char]
 Get the character at byte offset `idx`.
 ````

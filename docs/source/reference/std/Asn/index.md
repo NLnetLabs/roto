@@ -16,6 +16,8 @@ let c = AS4294967295;
 `````
 
 
+## Methods
+
 ````{roto:method} Asn.to_string(self: Asn) -> String
 Convert this value into a `String`.
 ````

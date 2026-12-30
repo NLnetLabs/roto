@@ -4,6 +4,8 @@ A map from one set of value to another.
 `````
 
 
+## Methods
+
 ````{roto:method} Map.capacity(self: Map[K, V]) -> u64
 Returns the capacity of the current allocation of this map.
 ````

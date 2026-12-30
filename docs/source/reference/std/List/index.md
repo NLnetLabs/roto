@@ -4,6 +4,8 @@ A growable array.
 `````
 
 
+## Methods
+
 ````{roto:method} List.capacity(self: List[T]) -> u64
 Returns the capacity of the current allocation of this list.
 ````

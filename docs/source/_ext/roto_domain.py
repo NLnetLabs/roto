@@ -78,7 +78,7 @@ class RotoFunctionLike(ObjectDescription):
             add_type(sig_param, ty)
             sig_param_list += sig_param
 
-        signode += addnodes.desc_annotation(text=self.class_name)
+        signode += addnodes.desc_annotation(text="fn")
         signode += addnodes.desc_name(text=name)
         signode += addnodes.desc_sig_punctuation('(')
         signode += sig_param_list
@@ -146,7 +146,7 @@ class RotoContext(ObjectDescription):
 
 class RotoConstant(ObjectDescription):
     def handle_signature(self, sig: str, signode):
-        signode += addnodes.desc_annotation(text="constant")
+        signode += addnodes.desc_annotation(text="const")
         name, ty = sig.split(":")
         signode += addnodes.desc_name(text=name.strip())
         signode += addnodes.desc_sig_punctuation(text=":")
@@ -160,6 +160,24 @@ class RotoConstant(ObjectDescription):
             reftype="ref",
             reftarget=ty,
         )
+
+        # TODO: Add type to fullname
+        signode['fullname'] = fullname = name
+        signode['name'] = name
+
+        return fullname
+
+    def needs_arglist(self):
+        return False
+
+    def _toc_entry_name(self, signode):
+        return signode['name']
+
+    def add_target_and_index(self, name_cls, sig, signode):
+        signode['ids'].append('roto' + '-' + signode["fullname"])
+
+        roto_domain = self.env.get_domain('roto')
+        roto_domain.add_obj('constants', sig)
 
 class RotoFunction(RotoFunctionLike):
     class_name = "function"
@@ -193,6 +211,7 @@ class RecipeDomain(Domain):
         'methods': {},
         'static_methods': {},
         'types': {},
+        'constants': {},
     }
 
     data_version = 0

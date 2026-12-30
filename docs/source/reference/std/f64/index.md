@@ -4,6 +4,8 @@ The 64-bit floating point type.
 `````
 
 
+## Methods
+
 ````{roto:method} f64.abs(self: f64) -> f64
 Computes the absolute value of self.
 ````

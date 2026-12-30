@@ -6,6 +6,8 @@ A `char` represents a Unicode code point.
 `````
 
 
+## Methods
+
 ````{roto:method} char.to_string(self: char) -> String
 Convert this value into a `String`.
 ````

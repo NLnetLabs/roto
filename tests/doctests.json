@@ -445,7 +445,7 @@
         "lang": "roto",
         "code": "let a = 192.0.0.0 == 192.0.0.0;   // -> true\nlet b = ::0 == ::0;               // -> true\nlet c = 192.0.0.0 == 192.0.0.1;   // -> false\nlet d = 0.0.0.0 == 0::0;          // -> false\n\n// or equivalently:\nlet e = 192.0.0.0.eq(192.0.0.0);  // -> true\n",
         "source": "source/reference/std/IpAddr/index.md",
-        "line": 39,
+        "line": 43,
         "testoutput": "",
         "mode": "check"
     },
@@ -454,7 +454,7 @@
         "lang": "roto",
         "code": "let a = 1.1.1.1.is_ipv4(); // -> true\nlet b = ::.is_ipv4();      // -> false\n",
         "source": "source/reference/std/IpAddr/index.md",
-        "line": 53,
+        "line": 57,
         "testoutput": "",
         "mode": "check"
     },
@@ -463,7 +463,7 @@
         "lang": "roto",
         "code": "let a = 1.1.1.1.is_ipv6(); // -> false\nlet b = ::.is_ipv6();      // -> true\n",
         "source": "source/reference/std/IpAddr/index.md",
-        "line": 62,
+        "line": 66,
         "testoutput": "",
         "mode": "check"
     },
@@ -481,7 +481,7 @@
         "lang": "roto",
         "code": "let a = Prefix.new(192.169.0.0, 16);\n\n// or equivalently\nlet b = 192.169.0.0 / 16;\n",
         "source": "source/reference/std/Prefix/index.md",
-        "line": 43,
+        "line": 45,
         "testoutput": "",
         "mode": "check"
     },
@@ -499,7 +499,7 @@
         "lang": "roto",
         "code": "let a = \"hello\".append(\" \").append(\"world\"); // -> \"hello world\"\n",
         "source": "source/reference/std/String/index.md",
-        "line": 21,
+        "line": 23,
         "testoutput": "",
         "mode": "check"
     },
@@ -508,7 +508,7 @@
         "lang": "roto",
         "code": "let a = \"haystack\".contains(\"hay\");  // -> true\nlet b = \"haystack\".contains(\"corn\"); // -> false\n",
         "source": "source/reference/std/String/index.md",
-        "line": 37,
+        "line": 39,
         "testoutput": "",
         "mode": "check"
     },
@@ -517,7 +517,7 @@
         "lang": "roto",
         "code": "let a = \"haystack\".ends_with(\"stack\"); // -> true\nlet b = \"haystack\".ends_with(\"black\"); // -> false\n",
         "source": "source/reference/std/String/index.md",
-        "line": 46,
+        "line": 48,
         "testoutput": "",
         "mode": "check"
     },
@@ -526,7 +526,7 @@
         "lang": "roto",
         "code": "let a = String.from_chars(['h', 'e', 'l', 'l', 'o']); // -> \"hello\"\n",
         "source": "source/reference/std/String/index.md",
-        "line": 59,
+        "line": 61,
         "testoutput": "",
         "mode": "check"
     },
@@ -535,7 +535,7 @@
         "lang": "roto",
         "code": "let a = \"ha\".repeat(6); // -> \"hahahahahaha\"\n",
         "source": "source/reference/std/String/index.md",
-        "line": 71,
+        "line": 73,
         "testoutput": "",
         "mode": "check"
     },
@@ -544,7 +544,7 @@
         "lang": "roto",
         "code": "let a = \"In rust we trust\".replace(\"rust\", \"roto\"); // -> \"In roto we troto\"\n",
         "source": "source/reference/std/String/index.md",
-        "line": 79,
+        "line": 81,
         "testoutput": "",
         "mode": "check"
     },
@@ -553,7 +553,7 @@
         "lang": "roto",
         "code": "let a = \"Rust!Roto!String\".rsplitn(2, \"!\");\n// -> [\"String\", \"Rust!Roto\"]\n",
         "source": "source/reference/std/String/index.md",
-        "line": 91,
+        "line": 93,
         "testoutput": "",
         "mode": "check"
     },
@@ -562,7 +562,7 @@
         "lang": "roto",
         "code": "let a = \"one, two, three\".split(\", \"); // -> [\"one\", \"two\", \"three\"]\n",
         "source": "source/reference/std/String/index.md",
-        "line": 100,
+        "line": 102,
         "testoutput": "",
         "mode": "check"
     },
@@ -571,7 +571,7 @@
         "lang": "roto",
         "code": "let a = \"Rust!Roto!String\".splitn(2, \"!\");\n// -> [\"Rust\", \"Roto!String\"]\n",
         "source": "source/reference/std/String/index.md",
-        "line": 111,
+        "line": 113,
         "testoutput": "",
         "mode": "check"
     },
@@ -580,7 +580,7 @@
         "lang": "roto",
         "code": "let a = \"haystack\".starts_with(\"hay\");   // -> true\nlet b = \"haystack\".starts_with(\"trees\"); // -> false\n",
         "source": "source/reference/std/String/index.md",
-        "line": 120,
+        "line": 122,
         "testoutput": "",
         "mode": "check"
     },
@@ -589,7 +589,7 @@
         "lang": "roto",
         "code": "let a = \"RustRoto!\".strip_prefix(\"Rust\"); // -> \"Roto!\"\n",
         "source": "source/reference/std/String/index.md",
-        "line": 131,
+        "line": 133,
         "testoutput": "",
         "mode": "check"
     },
@@ -598,7 +598,7 @@
         "lang": "roto",
         "code": "let a = \"Roto!Rust\".strip_suffix(\"Rust\"); // -> \"Roto!\"\n",
         "source": "source/reference/std/String/index.md",
-        "line": 141,
+        "line": 143,
         "testoutput": "",
         "mode": "check"
     },
@@ -607,7 +607,7 @@
         "lang": "roto",
         "code": "let a = \"LOUD\".to_lowercase(); // -> \"loud\"\n",
         "source": "source/reference/std/String/index.md",
-        "line": 149,
+        "line": 151,
         "testoutput": "",
         "mode": "check"
     },
@@ -616,7 +616,7 @@
         "lang": "roto",
         "code": "let a = \"quiet\".to_uppercase(); // -> \"QUIET\"\n",
         "source": "source/reference/std/String/index.md",
-        "line": 161,
+        "line": 163,
         "testoutput": "",
         "mode": "check"
     },
@@ -625,7 +625,7 @@
         "lang": "roto",
         "code": "let a = \"  Roto!  \".trim(); // -> \"Roto!\"\n",
         "source": "source/reference/std/String/index.md",
-        "line": 170,
+        "line": 172,
         "testoutput": "",
         "mode": "check"
     },
@@ -634,7 +634,7 @@
         "lang": "roto",
         "code": "let a = \"  Roto!  \".trim_end(); // -> \"  Roto!\"\n",
         "source": "source/reference/std/String/index.md",
-        "line": 178,
+        "line": 180,
         "testoutput": "",
         "mode": "check"
     },
@@ -643,7 +643,7 @@
         "lang": "roto",
         "code": "let a = \"  Roto!  \".trim_start(); // -> \"Roto!  \"\n",
         "source": "source/reference/std/String/index.md",
-        "line": 186,
+        "line": 188,
         "testoutput": "",
         "mode": "check"
     },
