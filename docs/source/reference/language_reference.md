@@ -775,7 +775,7 @@ fn main() {
 x = 30
 ```
 
-The left-hand side of an assignemnt operator currently must be a path (so not
+The left-hand side of an assignment operator currently must be a path (so not
 for example a function call).
 
 ### Precedence
