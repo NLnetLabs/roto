@@ -30,7 +30,7 @@ impl Lowerer<'_, '_> {
             return_ptr: None,
         });
 
-        // When that happens we also need to make sure that the clone function
+        // When that happens we also need to make sure that the hash function
         // will be generated.
         self.ctx.hash_to_generate.push_back(ty);
     }
@@ -40,7 +40,7 @@ impl Lowerer<'_, '_> {
         let mut functions = Vec::new();
 
         // To ensure that we don't generate any function twice, we keep track
-        // of all the type_ids we have generated a clone function for.
+        // of all the type_ids we have generated a hash function for.
         let mut generated = HashSet::new();
 
         // We don't use a for loop because we will add more types to the end
@@ -49,7 +49,7 @@ impl Lowerer<'_, '_> {
             let type_id = ty.type_id();
 
             // HashMap::insert returns false when the value is not new, that is,
-            // when we have already generated this clone function.
+            // when we have already generated this hash function.
             if !generated.insert(type_id) {
                 continue;
             }
@@ -75,7 +75,7 @@ impl Lowerer<'_, '_> {
             ctx,
             tmp_idx: 0,
             force_reference_return: false,
-            // The clone fn doesn't need to access anything, so the
+            // The hash fn doesn't need to access anything, so the
             // scope doesn't really matter.
             function_scope: scope,
             return_type: TyRef::UNIT,
@@ -173,7 +173,7 @@ impl Lowerer<'_, '_> {
                 let lbl_prefix = self
                     .ctx
                     .label_store
-                    .wrap_internal(current_label, "clone".into());
+                    .wrap_internal(current_label, "hash".into());
 
                 let branches: Vec<_> = (0..variants.len())
                     .map(|i| {

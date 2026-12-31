@@ -30,7 +30,7 @@ impl Lowerer<'_, '_> {
     ///
     ///  - Do nothing for simple primitives.
     ///  - Call `::generated_clone_{type_id}` for complex types.
-    ///  - Call the runtime drop function for registered types.
+    ///  - Call the runtime clone function for registered types.
     ///
     /// This function also checks whether the value needs to be cloned in the
     /// first place and does a more efficient operation if not.
