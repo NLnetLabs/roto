@@ -1,0 +1,12 @@
+---
+source: tests/snapshot.rs
+expression: string
+input_file: tests/scripts/parse_errors/assignment_chain.roto
+---
+Error: Parse error: `=` cannot be chained with `+=`
+   ╭─[ tests/scripts/parse_errors/assignment_chain.roto:4:11 ]
+   │
+ 4 │     x = y += 20;
+   │           ─┬  
+   │            ╰── cannot be chained with `=`
+───╯

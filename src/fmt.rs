@@ -790,8 +790,7 @@ impl<'a, 's> State<'a, 's> {
             ast::Expr::TypedRecord(_, _) => Precedence::Unit,
             ast::Expr::List(_) => Precedence::Unit,
             ast::Expr::Not(_) => Precedence::Unit,
-            ast::Expr::Assign(_, _) => Precedence::Unit,
-            ast::Expr::CompoundAssign(_) => Precedence::Unit,
+            ast::Expr::Assign(_) => Precedence::Unit,
             ast::Expr::BinOp(_, op, _) => Self::binop_precedence(op),
             ast::Expr::Negate(_) => Precedence::Not,
             ast::Expr::IfElse(_, _, _) => Precedence::Unit,
@@ -962,19 +961,15 @@ impl<'a, 's> State<'a, 's> {
                 self.push(Node::Ascii("!"));
                 self.expr_with_precedence(x, precedence);
             }
-            ast::Expr::Assign(x, e) => {
-                self.path(x, true, true);
-                self.push(Node::Ascii(" = "));
-                self.expr(e);
-            }
-            ast::Expr::CompoundAssign(x) => {
+            ast::Expr::Assign(x) => {
                 self.path(&x.path, true, true);
                 let op = match *x.op {
-                    ast::CompoundAssignOp::Add => " += ",
-                    ast::CompoundAssignOp::Sub => " -= ",
-                    ast::CompoundAssignOp::Mul => " *= ",
-                    ast::CompoundAssignOp::Div => " /= ",
-                    ast::CompoundAssignOp::Mod => " %= ",
+                    ast::AssignOp::Eq => " = ",
+                    ast::AssignOp::Add => " += ",
+                    ast::AssignOp::Sub => " -= ",
+                    ast::AssignOp::Mul => " *= ",
+                    ast::AssignOp::Div => " /= ",
+                    ast::AssignOp::Mod => " %= ",
                 };
                 self.push(Node::Ascii(op));
                 self.expr(&x.expr);

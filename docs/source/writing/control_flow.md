@@ -68,10 +68,6 @@ fn main() {
 [`if-else`](lang_if_else) in the language reference
 :::
 
-## Match
-
-@todo
-
 ## While Loops
 
 We can loop in Roto using a [`while`](lang_while) loop. As in many other languages, a [`while`](lang_while) loop takes a condition and then a block.

@@ -40,7 +40,7 @@
         "lang": "roto",
         "code": "fn greater_than_square(x: i32, y: i32) -> bool {\n    let y_squared = y * y;\n    x > y_squared\n}\n",
         "source": "source/reference/language_reference.md",
-        "line": 95,
+        "line": 96,
         "testoutput": "",
         "mode": "check"
     },
@@ -49,7 +49,7 @@
         "lang": "roto",
         "code": "let x = 0;\nx = x + 1;\n",
         "source": "source/reference/language_reference.md",
-        "line": 105,
+        "line": 106,
         "testoutput": "",
         "mode": "check"
     },
@@ -58,7 +58,7 @@
         "lang": "roto",
         "code": "let x: u32 = 0;\n",
         "source": "source/reference/language_reference.md",
-        "line": 115,
+        "line": 116,
         "testoutput": "",
         "mode": "check"
     },
@@ -67,7 +67,7 @@
         "lang": "roto",
         "code": "let x = true;\nif x {\n    let y = false;\n    print(f\"{y}\"); // ok!\n    // y is implicitly dropped here\n}\nprint(f\"{x}\"); // ok!\nprint(f\"{y}\"); // this is not possible: y is no longer in scope!\n",
         "source": "source/reference/language_reference.md",
-        "line": 125,
+        "line": 126,
         "testoutput": "",
         "mode": "error"
     },
@@ -76,7 +76,7 @@
         "lang": "roto",
         "code": "let character_a: char = 'a';\n",
         "source": "source/reference/language_reference.md",
-        "line": 240,
+        "line": 241,
         "testoutput": "",
         "mode": "check"
     },
@@ -85,7 +85,7 @@
         "lang": "roto",
         "code": "let s = \"This is a string!\";\n",
         "source": "source/reference/language_reference.md",
-        "line": 249,
+        "line": 250,
         "testoutput": "",
         "mode": "check"
     },
@@ -94,7 +94,7 @@
         "lang": "roto",
         "code": "let s = \"race\" + \"car\"; // yields the string \"racecar\"\n",
         "source": "source/reference/language_reference.md",
-        "line": 255,
+        "line": 256,
         "testoutput": "",
         "mode": "check"
     },
@@ -103,7 +103,7 @@
         "lang": "roto",
         "code": "let x = 10;\nprint(f\"x is {x}\");\n",
         "source": "source/reference/language_reference.md",
-        "line": 295,
+        "line": 296,
         "testoutput": "x is 10\n",
         "mode": "run"
     },
@@ -112,7 +112,7 @@
         "lang": "roto",
         "code": "let x = 10;\nprint(f\"Twice x is {2 * x}\");\n\nprint(f\"x is {if x > 100 {\n    \"big\"\n} else {\n    \"small\"\n}}\");\n",
         "source": "source/reference/language_reference.md",
-        "line": 307,
+        "line": 308,
         "testoutput": "Twice x is 20\nx is small\n",
         "mode": "run"
     },
@@ -121,16 +121,34 @@
         "lang": "roto",
         "code": "print(f\"x is {{ x }}\");\n",
         "source": "source/reference/language_reference.md",
-        "line": 326,
+        "line": 327,
         "testoutput": "x is { x }\n",
         "mode": "run"
     },
     {
         "src": "reference/language_reference",
         "lang": "roto",
+        "code": "let x = (10, false, \"hey\");\nprint(x.2);\n",
+        "source": "source/reference/language_reference.md",
+        "line": 347,
+        "testoutput": "",
+        "mode": "check"
+    },
+    {
+        "src": "reference/language_reference",
+        "lang": "roto",
+        "code": "let x = (5 + 5,); // type: (i32)  (a tuple with one field of type i32)\nlet y = (5 + 5);  // type: i32    (just an i32)\n",
+        "source": "source/reference/language_reference.md",
+        "line": 364,
+        "testoutput": "",
+        "mode": "check"
+    },
+    {
+        "src": "reference/language_reference",
+        "lang": "roto",
         "code": "let my_list: List[i32] = [1, 2, 3];\nlet first: i32? = my_list.get(0);\nmatch first {\n    Some(first) => print(f\"First element was: {first}\"),\n    None => print(\"No elements!\"),\n}\n",
         "source": "source/reference/language_reference.md",
-        "line": 342,
+        "line": 377,
         "testoutput": "First element was: 1\n",
         "mode": "run"
     },
@@ -139,7 +157,7 @@
         "lang": "roto",
         "code": "let a = [\"one\", \"two\", \"three\"];\nlet b = [\"four\", \"five\", \"six\"];\nlet concatenated = a + b;\n",
         "source": "source/reference/language_reference.md",
-        "line": 357,
+        "line": 392,
         "testoutput": "",
         "mode": "check"
     },
@@ -148,7 +166,7 @@
         "lang": "roto",
         "code": "let foo = { bar: 5, baz: 10 };\n",
         "source": "source/reference/language_reference.md",
-        "line": 422,
+        "line": 458,
         "testoutput": "",
         "mode": "check"
     },
@@ -157,7 +175,7 @@
         "lang": "roto",
         "code": "if x {\n    { foo: 5, bar: 10 }\n} else {\n    { foo: 5 }  // error!\n}\n",
         "source": "source/reference/language_reference.md",
-        "line": 431,
+        "line": 467,
         "testoutput": "",
         "mode": "error"
     },
@@ -166,7 +184,7 @@
         "lang": "roto",
         "code": "filtermap example_filter_map() {\n    let x = { foo: 5 };\n    accept x.foo\n}\n",
         "source": "source/reference/language_reference.md",
-        "line": 445,
+        "line": 481,
         "testoutput": "",
         "mode": "check"
     },
@@ -175,7 +193,7 @@
         "lang": "roto",
         "code": "let x = { foo: 5 };\nx.foo = 6;\n",
         "source": "source/reference/language_reference.md",
-        "line": 454,
+        "line": 490,
         "testoutput": "",
         "mode": "check"
     },
@@ -184,7 +202,7 @@
         "lang": "roto",
         "code": "// A `Number` enum type that has the constructors `Int`, `Float` and `Nan`.\nenum Number {\n    Int(i32),\n    Float(f32),\n    Nan,\n}\n\nfn use_number() {\n    let x = Number.Int(10);\n    let y = Number.Float(21.5);\n    let z = Number.Nan;\n\n    match x {\n        Int(i) => print(f\"int: {i}\"),\n        Float(f) => print(f\"float: {f}\"),\n        Nan => print(f\"nan!\"),\n    }\n}\n",
         "source": "source/reference/language_reference.md",
-        "line": 497,
+        "line": 533,
         "testoutput": "",
         "mode": "check"
     },
@@ -193,7 +211,7 @@
         "lang": "roto",
         "code": "enum Either[L, R] {\n    Left(L),\n    Right(R),\n}\n\nfn to_string(x: Either[i32, String]) -> String {\n    match x {\n        Left(i) => f\"{i}\",\n        Right(s) => s,\n    }\n}\n",
         "source": "source/reference/language_reference.md",
-        "line": 520,
+        "line": 556,
         "testoutput": "",
         "mode": "check"
     },
@@ -202,7 +220,7 @@
         "lang": "roto",
         "code": "1 + 2 * 3;    // evaluates to 7\n",
         "source": "source/reference/language_reference.md",
-        "line": 569,
+        "line": 607,
         "testoutput": "",
         "mode": "check"
     },
@@ -211,7 +229,7 @@
         "lang": "roto",
         "code": "1 + (2 * 3);  // evaluates to 7\n",
         "source": "source/reference/language_reference.md",
-        "line": 575,
+        "line": 613,
         "testoutput": "",
         "mode": "check"
     },
@@ -220,16 +238,70 @@
         "lang": "roto",
         "code": "(1 + 2) * 3;  // evaluates to 9\n",
         "source": "source/reference/language_reference.md",
-        "line": 581,
+        "line": 619,
         "testoutput": "",
         "mode": "check"
     },
     {
         "src": "reference/language_reference",
         "lang": "roto",
+        "code": "fn foo() {\n    let x = 10 + 10 |> i32.pow(2);\n    let y = i32.pow(10 + 10, 2);\n}\n",
+        "source": "source/reference/language_reference.md",
+        "line": 695,
+        "testoutput": "",
+        "mode": "check"
+    },
+    {
+        "src": "reference/language_reference",
+        "lang": "roto",
+        "code": "fn double(x: i32) -> i32 {\n    2 * x\n}\n\nfn foo() {\n    let x = 10 |> double;\n    // is equivalent to\n    let y = 10 |> double();\n    // is equivalent to\n    let z = double(10);\n}\n",
+        "source": "source/reference/language_reference.md",
+        "line": 705,
+        "testoutput": "",
+        "mode": "check"
+    },
+    {
+        "src": "reference/language_reference",
+        "lang": "roto",
+        "code": "fn double(x: i32) -> i32 {\n    2 * x\n}\n\nfn foo() -> String? {\n    10 * 20\n        |> double\n        |> i32.to_string\n        |> Some\n}\n",
+        "source": "source/reference/language_reference.md",
+        "line": 721,
+        "testoutput": "",
+        "mode": "check"
+    },
+    {
+        "src": "reference/language_reference",
+        "lang": "roto",
+        "code": "fn foo() {\n    10 |> double + 3 // parse error!\n}\n",
+        "source": "source/reference/language_reference.md",
+        "line": 738,
+        "testoutput": "",
+        "mode": "error"
+    },
+    {
+        "src": "reference/language_reference",
+        "lang": "roto",
+        "code": "fn main() {\n    let x = 10;\n    x = 20;\n    print(f\"x = {x}\");\n}\n",
+        "source": "source/reference/language_reference.md",
+        "line": 750,
+        "testoutput": "x = 20\n",
+        "mode": "run"
+    },
+    {
+        "src": "reference/language_reference",
+        "lang": "roto",
+        "code": "fn main() {\n    let x = 10;\n    x += 20;   // equivalent to x = x + 20\n    print(f\"x = {x}\");\n}\n",
+        "source": "source/reference/language_reference.md",
+        "line": 766,
+        "testoutput": "x = 30\n",
+        "mode": "run"
+    },
+    {
+        "src": "reference/language_reference",
+        "lang": "roto",
         "code": "let x = Some(10);\nmatch x {\n    None => print(\"x is None\"),\n    Some(i) => {\n        print(\"x is Some\");\n        print(f\"x is {i}\");\n    }\n}\n",
         "source": "source/reference/language_reference.md",
-        "line": 711,
+        "line": 865,
         "testoutput": "",
         "mode": "check"
     },
@@ -238,7 +310,7 @@
         "lang": "roto",
         "code": "let i = 0;\nwhile i < 10 {\n    i = i + 1;\n}\n",
         "source": "source/reference/language_reference.md",
-        "line": 735,
+        "line": 889,
         "testoutput": "",
         "mode": "check"
     },
@@ -247,16 +319,34 @@
         "lang": "roto",
         "code": "let total = 0;\nfor x in [1, 2, 3, 4] {\n    total = total + x;\n}\n",
         "source": "source/reference/language_reference.md",
-        "line": 752,
+        "line": 906,
         "testoutput": "",
         "mode": "check"
     },
     {
         "src": "reference/language_reference",
         "lang": "roto",
+        "code": "for x in [1, 2, 3, 4] {\n    if x == 3 {\n        break;\n    }\n    print(f\"{x}\");\n}\n",
+        "source": "source/reference/language_reference.md",
+        "line": 921,
+        "testoutput": "1\n2\n",
+        "mode": "run"
+    },
+    {
+        "src": "reference/language_reference",
+        "lang": "roto",
+        "code": "for x in [1, 2, 3, 4] {\n    if x % 2 == 0 {\n        continue;\n    }\n    print(f\"{x}\");\n}\n",
+        "source": "source/reference/language_reference.md",
+        "line": 938,
+        "testoutput": "1\n3\n",
+        "mode": "run"
+    },
+    {
+        "src": "reference/language_reference",
+        "lang": "roto",
         "code": "fn add_one(x: u64) -> u64 {\n    x + 1\n}\n",
         "source": "source/reference/language_reference.md",
-        "line": 772,
+        "line": 962,
         "testoutput": "",
         "mode": "check"
     },
@@ -265,7 +355,7 @@
         "lang": "roto",
         "code": "fn add_one(x: u64) -> u64 {\n    return x + 1;\n}\n",
         "source": "source/reference/language_reference.md",
-        "line": 790,
+        "line": 980,
         "testoutput": "",
         "mode": "check"
     },
@@ -274,7 +364,7 @@
         "lang": "roto",
         "code": "fn subtract_one(x: u64) -> u64 {\n    if x == 0 {\n        return 0;\n    }\n    x - 1\n}\n",
         "source": "source/reference/language_reference.md",
-        "line": 799,
+        "line": 989,
         "testoutput": "",
         "mode": "check"
     },
@@ -283,7 +373,7 @@
         "lang": "roto",
         "code": "filtermap reject_zeros(input: IpAddr) {\n    let zeros = 0.0.0.0;\n    if input == zeros {\n        reject\n    } else {\n        accept\n    }\n}\n",
         "source": "source/reference/language_reference.md",
-        "line": 848,
+        "line": 1038,
         "testoutput": "",
         "mode": "check"
     },
@@ -292,7 +382,7 @@
         "lang": "roto",
         "code": "filtermap small_enough(x: i32) {\n    if x < 10 {\n        accept x\n    } else {\n        reject \"value was too big!\"\n    }\n}\n",
         "source": "source/reference/language_reference.md",
-        "line": 861,
+        "line": 1051,
         "testoutput": "",
         "mode": "check"
     },
@@ -301,7 +391,7 @@
         "lang": "roto",
         "code": "fn small_enough(x: i32) -> Verdict[i32, String] {\n    if x < 10 {\n        return Verdict.Accept(x)\n    } else {\n        return Verdict.Reject(\"value was too big!\")\n    }\n}\n",
         "source": "source/reference/language_reference.md",
-        "line": 873,
+        "line": 1063,
         "testoutput": "",
         "mode": "check"
     },
@@ -310,7 +400,7 @@
         "lang": "roto",
         "code": "fn add(x: u32, y: u32) -> u32 {\n    x + y\n}\n\ntest test_add_function {\n    if add(10, 20) == 30 {\n        accept\n    } else {\n        reject\n    }\n}\n",
         "source": "source/reference/language_reference.md",
-        "line": 899,
+        "line": 1089,
         "testoutput": "",
         "mode": "check"
     },
@@ -319,7 +409,7 @@
         "lang": "roto",
         "code": "const FOO: u32 = 10;\n",
         "source": "source/reference/language_reference.md",
-        "line": 925,
+        "line": 1115,
         "testoutput": "",
         "mode": "check"
     },
@@ -328,7 +418,7 @@
         "lang": "roto",
         "code": "const FOO: u32 = BAR;\nconst BAR: u32 = FOO;\n",
         "source": "source/reference/language_reference.md",
-        "line": 946,
+        "line": 1136,
         "testoutput": "",
         "mode": "error"
     },
@@ -355,7 +445,7 @@
         "lang": "roto",
         "code": "let a = 192.0.0.0 == 192.0.0.0;   // -> true\nlet b = ::0 == ::0;               // -> true\nlet c = 192.0.0.0 == 192.0.0.1;   // -> false\nlet d = 0.0.0.0 == 0::0;          // -> false\n\n// or equivalently:\nlet e = 192.0.0.0.eq(192.0.0.0);  // -> true\n",
         "source": "source/reference/std/IpAddr/index.md",
-        "line": 39,
+        "line": 43,
         "testoutput": "",
         "mode": "check"
     },
@@ -364,7 +454,7 @@
         "lang": "roto",
         "code": "let a = 1.1.1.1.is_ipv4(); // -> true\nlet b = ::.is_ipv4();      // -> false\n",
         "source": "source/reference/std/IpAddr/index.md",
-        "line": 53,
+        "line": 57,
         "testoutput": "",
         "mode": "check"
     },
@@ -373,7 +463,7 @@
         "lang": "roto",
         "code": "let a = 1.1.1.1.is_ipv6(); // -> false\nlet b = ::.is_ipv6();      // -> true\n",
         "source": "source/reference/std/IpAddr/index.md",
-        "line": 62,
+        "line": 66,
         "testoutput": "",
         "mode": "check"
     },
@@ -391,7 +481,7 @@
         "lang": "roto",
         "code": "let a = Prefix.new(192.169.0.0, 16);\n\n// or equivalently\nlet b = 192.169.0.0 / 16;\n",
         "source": "source/reference/std/Prefix/index.md",
-        "line": 43,
+        "line": 45,
         "testoutput": "",
         "mode": "check"
     },
@@ -409,7 +499,7 @@
         "lang": "roto",
         "code": "let a = \"hello\".append(\" \").append(\"world\"); // -> \"hello world\"\n",
         "source": "source/reference/std/String/index.md",
-        "line": 21,
+        "line": 23,
         "testoutput": "",
         "mode": "check"
     },
@@ -418,7 +508,7 @@
         "lang": "roto",
         "code": "let a = \"haystack\".contains(\"hay\");  // -> true\nlet b = \"haystack\".contains(\"corn\"); // -> false\n",
         "source": "source/reference/std/String/index.md",
-        "line": 37,
+        "line": 39,
         "testoutput": "",
         "mode": "check"
     },
@@ -427,7 +517,7 @@
         "lang": "roto",
         "code": "let a = \"haystack\".ends_with(\"stack\"); // -> true\nlet b = \"haystack\".ends_with(\"black\"); // -> false\n",
         "source": "source/reference/std/String/index.md",
-        "line": 46,
+        "line": 48,
         "testoutput": "",
         "mode": "check"
     },
@@ -436,7 +526,7 @@
         "lang": "roto",
         "code": "let a = String.from_chars(['h', 'e', 'l', 'l', 'o']); // -> \"hello\"\n",
         "source": "source/reference/std/String/index.md",
-        "line": 59,
+        "line": 61,
         "testoutput": "",
         "mode": "check"
     },
@@ -445,7 +535,7 @@
         "lang": "roto",
         "code": "let a = \"ha\".repeat(6); // -> \"hahahahahaha\"\n",
         "source": "source/reference/std/String/index.md",
-        "line": 71,
+        "line": 73,
         "testoutput": "",
         "mode": "check"
     },
@@ -454,7 +544,7 @@
         "lang": "roto",
         "code": "let a = \"In rust we trust\".replace(\"rust\", \"roto\"); // -> \"In roto we troto\"\n",
         "source": "source/reference/std/String/index.md",
-        "line": 79,
+        "line": 81,
         "testoutput": "",
         "mode": "check"
     },
@@ -463,7 +553,7 @@
         "lang": "roto",
         "code": "let a = \"Rust!Roto!String\".rsplitn(2, \"!\");\n// -> [\"String\", \"Rust!Roto\"]\n",
         "source": "source/reference/std/String/index.md",
-        "line": 91,
+        "line": 93,
         "testoutput": "",
         "mode": "check"
     },
@@ -472,7 +562,7 @@
         "lang": "roto",
         "code": "let a = \"one, two, three\".split(\", \"); // -> [\"one\", \"two\", \"three\"]\n",
         "source": "source/reference/std/String/index.md",
-        "line": 100,
+        "line": 102,
         "testoutput": "",
         "mode": "check"
     },
@@ -481,7 +571,7 @@
         "lang": "roto",
         "code": "let a = \"Rust!Roto!String\".splitn(2, \"!\");\n// -> [\"Rust\", \"Roto!String\"]\n",
         "source": "source/reference/std/String/index.md",
-        "line": 111,
+        "line": 113,
         "testoutput": "",
         "mode": "check"
     },
@@ -490,7 +580,7 @@
         "lang": "roto",
         "code": "let a = \"haystack\".starts_with(\"hay\");   // -> true\nlet b = \"haystack\".starts_with(\"trees\"); // -> false\n",
         "source": "source/reference/std/String/index.md",
-        "line": 120,
+        "line": 122,
         "testoutput": "",
         "mode": "check"
     },
@@ -499,7 +589,7 @@
         "lang": "roto",
         "code": "let a = \"RustRoto!\".strip_prefix(\"Rust\"); // -> \"Roto!\"\n",
         "source": "source/reference/std/String/index.md",
-        "line": 131,
+        "line": 133,
         "testoutput": "",
         "mode": "check"
     },
@@ -508,7 +598,7 @@
         "lang": "roto",
         "code": "let a = \"Roto!Rust\".strip_suffix(\"Rust\"); // -> \"Roto!\"\n",
         "source": "source/reference/std/String/index.md",
-        "line": 141,
+        "line": 143,
         "testoutput": "",
         "mode": "check"
     },
@@ -517,7 +607,7 @@
         "lang": "roto",
         "code": "let a = \"LOUD\".to_lowercase(); // -> \"loud\"\n",
         "source": "source/reference/std/String/index.md",
-        "line": 149,
+        "line": 151,
         "testoutput": "",
         "mode": "check"
     },
@@ -526,7 +616,7 @@
         "lang": "roto",
         "code": "let a = \"quiet\".to_uppercase(); // -> \"QUIET\"\n",
         "source": "source/reference/std/String/index.md",
-        "line": 161,
+        "line": 163,
         "testoutput": "",
         "mode": "check"
     },
@@ -535,7 +625,7 @@
         "lang": "roto",
         "code": "let a = \"  Roto!  \".trim(); // -> \"Roto!\"\n",
         "source": "source/reference/std/String/index.md",
-        "line": 170,
+        "line": 172,
         "testoutput": "",
         "mode": "check"
     },
@@ -544,7 +634,7 @@
         "lang": "roto",
         "code": "let a = \"  Roto!  \".trim_end(); // -> \"  Roto!\"\n",
         "source": "source/reference/std/String/index.md",
-        "line": 178,
+        "line": 180,
         "testoutput": "",
         "mode": "check"
     },
@@ -553,7 +643,7 @@
         "lang": "roto",
         "code": "let a = \"  Roto!  \".trim_start(); // -> \"Roto!  \"\n",
         "source": "source/reference/std/String/index.md",
-        "line": 186,
+        "line": 188,
         "testoutput": "",
         "mode": "check"
     },
@@ -706,7 +796,7 @@
         "lang": "roto",
         "code": "// Euclidean algorithm for greatest common divisor\nfn main() {\n    let a_initial = 125;\n    let b_initial = 50;\n\n    let a = a_initial;\n    let b = b_initial;\n    while b != 0 {\n        let t = b;\n        b = a % b;\n        a = t;\n    }\n\n    print(f\"gcd({a_initial}, {b_initial}) = {a}\")\n}\n",
         "source": "source/writing/control_flow.md",
-        "line": 80,
+        "line": 76,
         "testoutput": "gcd(125, 50) = 25\n",
         "mode": "run"
     },
@@ -715,7 +805,7 @@
         "lang": "roto",
         "code": "fn main() {\n    for x in [10, 20, 30] {\n        let squared = x * x;\n        print(f\"{x} squared is {squared}\");\n    }\n}\n",
         "source": "source/writing/control_flow.md",
-        "line": 111,
+        "line": 107,
         "testoutput": "10 squared is 100\n20 squared is 400\n30 squared is 900\n",
         "mode": "run"
     },

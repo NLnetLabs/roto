@@ -6,6 +6,8 @@ This type can represent integers from -128 up to (and including) 127.
 `````
 
 
+## Methods
+
 ````{roto:method} i8.pow(self: i8, exp: u32) -> i8
 Raises a number to an integer power.
 ````

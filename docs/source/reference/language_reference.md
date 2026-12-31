@@ -55,6 +55,7 @@ Identifiers in Roto can consist of any character from Unicode's
 `XID_Continue`. In practice, this means that identifiers can use ASCII,
 numbers, diacritics and other alphabets, with the restriction that they
 cannot *start* with a number. Language keywords are also not valid identifiers.
+See [](#lang_keywords) for the full list of keywords.
 
 Identifiers are case-sensitive, so `foo` is not considered to be equal
 to `Foo` or `FOO`. Every character in the identifier is significant.
@@ -331,13 +332,47 @@ print(f"x is {{ x }}");
 x is { x }
 :::
 
+(lang_tuples)=
+### Tuples
+
+A tuple is a sequence of values. A tuple has a fixed length and can hold
+different types. You can think of a tuple as an anonymous record without field
+names.
+
+A tuple is constructed by wrapping some expressions in `()`, separated by
+commas and its fields are accessed with `.N` where `N` is the index of the
+field (with the first field being `0`). For example, this code prints the
+string `"hey"`:
+
+```roto
+let x = (10, false, "hey");
+print(x.2);
+```
+
+The type of a tuple is also written with `()` and with comma-separated fields.
+For example, the type for the tuple in the previous example is
+`(i32, bool, String)`.
+
+Tuples can be handy when you want to group some values together. For instance,
+if you want to return multiple values from a function or when you want to
+store pairs of values in a {roto:ref}`List`.
+
+If you want to create a tuple of 1 element (which is probably quite rare), you
+have to add a trailing comma to the element to disambiguate it from just a
+parenthesized expression:
+
+```roto
+let x = (5 + 5,); // type: (i32)  (a tuple with one field of type i32)
+let y = (5 + 5);  // type: i32    (just an i32)
+```
+
 (lang_lists)=
 ### Lists
 
-A list is a growable array of items. In Roto, all elements of a list
-must be of the same type. Therefore, the type of a list has a type
-parameter: `List[T]`. You can create lists with `[` and `]` with
-expressions separated by commas.
+A list is a growable array of items. In Roto, all elements of a list must be of
+the same type. Therefore, the type of a list has a type parameter:
+[`List[T]`](#List). You can create lists with `[` and `]` with expressions
+separated by commas.
 
 ```roto
 let my_list: List[i32] = [1, 2, 3];
@@ -360,7 +395,7 @@ let b = ["four", "five", "six"];
 let concatenated = a + b;
 ```
 
-See {roto:ref}`List[T]` for all methods available on lists. Lists are passed by
+See [`List[T]`](#List) for all methods available on lists. Lists are passed by
 reference, meaning that if we assign a list `a` to a variable `b` and we modify
 `a` then `b` will see the same modifications.
 
@@ -369,14 +404,14 @@ reference, meaning that if we assign a list `a` to a variable `b` and we modify
 
 Roto does not feature a value like `None`, `null` or `nil`. Instead, it
 has optional values. The type of an optional value is written `T?`,
-which is shorthand for `Option[T]`. For example, an optional `u32` is
+which is shorthand for [`Option[T]`](#Option). For example, an optional `u32` is
 `u32?`, or equivalently, `Option[u32]`.
 
-The `Option` type is an `enum` type with 2 constructors: `None` and
-`Some`. A value of `T?` is constructed with either `Option.None` or
-`Option.Some(t)` where `t` is a value of type `T`.
+The {roto:ref}`Option` type is an [`enum`](#lang_enum_type) type with 2
+constructors: `None` and `Some`. A value of `T?` is constructed with either
+`Option.None` or `Option.Some(t)` where `t` is a value of type `T`.
 
-Like any variant type it is possible to match on a value of type `T?`
+Like any [`enum`](#lang_enum_type) type it is possible to match on a value of type `T?`
 
 {class="test-ignore"}
 ```roto
@@ -401,14 +436,15 @@ match x {
 (lang_result)=
 ### Results
 
-The `Result[T, E]` type is used for functions that might fail. It is an enum
-with two variants: `Ok(T)` and `Err(E)`. The `Ok` variant should be returned
-when the function exits successfully and the `Err` variant when it has failed.
+The [`Result[T, E]`](#Result) type is used for functions that might fail. It is
+an enum with two variants: `Ok(T)` and `Err(E)`. The `Ok` variant should be
+returned when the function exits successfully and the `Err` variant when it has
+failed.
 
 The caller can then match on this value and decide what to do.
 
 :::{note}
-More syntactic sugar for dealing with `Result` will be added in the future.
+More syntactic sugar for dealing with {roto:ref}`Result` will be added in the future.
 :::
 
 ## Custom Types
@@ -492,7 +528,7 @@ fn foo(int: i32) -> SomeRecord {
 Another kind of custom type in Roto are `enum` types. These types
 have a set of constructors and values of these types are always
 constructed using one of these. Each of the constructors can take
-arguments. To inspect `enum` types, we can `match` on them.
+arguments. To inspect `enum` types, we can [`match`](#lang_match) on them.
 
 ```roto
 // A `Number` enum type that has the constructors `Int`, `Float` and `Nan`.
@@ -533,7 +569,7 @@ fn to_string(x: Either[i32, String]) -> String {
 
 :::{note}
 Enum types are also used to model optional values. See
-`lang_optionals`{.interpreted-text role="ref"}.
+{ref}`lang_optionals`.
 :::
 
 ## Operators
@@ -555,11 +591,13 @@ implemented for numeric types:
 | `*`      | multiplication            |
 | `/`      | division                  |
 | `%`      | remainder (integers only) |
+| `**`     | exponentiation            |
 
 These operators follow the conventional PEMDAS rule for precedence. The
 order is
 
 - Parentheses
+- Exponentiation
 - Multiplication, division and remainder
 - Addition and subtraction
 
@@ -607,7 +645,16 @@ Examples:
 10 > 5      // evaluates to true
 5 == 5      // evaluates to true
 5 == true   // compile error!
-1 < x < 10  // compile error!
+```
+
+Comparison operators cannot be chained without parentheses to avoid confusion.
+
+{class="test-ignore"}
+```roto
+1 < x < 10             // parse error!
+true == true == true   // parse error!
+true == true != true   // parse error!
+(true == true) != true // ok!
 ```
 
 (lang_logical)=
@@ -622,24 +669,131 @@ logical operators in Roto:
 | `\|\|`   | Logical or (short-circuiting)  |
 | `!`      | Negation                       |
 
-Now that we have all the rules for precedence, here is an example using
-all types of operators (arithmetic, comparison and logical):
-
-{class="test-ignore"}
-```roto
-1 + x * 3 == 5 && y < 10
-```
-
-This is equivalent to:
-
-{class="test-ignore"}
-```roto
-((1 + (x * 3)) == 5) && (y < 10)
-```
-
 The `&&` and `||` are short-circuiting, meaning that if the left-hand
 operand of `&&` evaluates to `false` or the left-hand operand of `||`
 evaluates to `true`, the right-hand side won't be evaluated.
+
+It is possible to chain multiple `&&` or `||` operators, but it is not possible
+to mix them, because that is often confusing. If you need to mix them, use
+parentheses to indicate the precedence.
+
+{class="test-ignore"}
+```roto
+let x = foo && bar || baz;    // error: cannot mix && and ||
+let y = (foo && bar) || baz;  // ok! 
+let z = foo && (bar || baz);  // ok! 
+```
+
+(lang_pipe)=
+### Pipe operator
+
+The pipe operator `|>` takes an expression on the left-hand side and inserts it as
+first argument into the function call on the right-hand side.
+
+For example, these two expressions are equivalent:
+
+```roto
+fn foo() {
+    let x = 10 + 10 |> i32.pow(2);
+    let y = i32.pow(10 + 10, 2);
+}
+```
+
+If the function call on the right-hand side does not have parenthesis, it is assumed to
+be an empty list of arguments.
+
+```roto
+fn double(x: i32) -> i32 {
+    2 * x
+}
+
+fn foo() {
+    let x = 10 |> double;
+    // is equivalent to
+    let y = 10 |> double();
+    // is equivalent to
+    let z = double(10);
+}
+```
+
+The pipe operator is left-associative, which makes it easy to chain:
+
+```roto
+fn double(x: i32) -> i32 {
+    2 * x
+}
+
+fn foo() -> String? {
+    10 * 20
+        |> double
+        |> i32.to_string
+        |> Some
+}
+```
+
+The pipe operator has precedence between comparison operators and `+`/`-`. An operator
+that binds stronger than the pipe operator cannot follow the pipe operator:
+
+{class="test-error"}
+```roto
+fn foo() {
+    10 |> double + 3 // parse error!
+}
+```
+
+(lang_assignment)=
+### Assignment operators
+
+Assignment operators set a new value for a local binding. The simplest assignment
+operator is `=`:
+
+```roto
+fn main() {
+    let x = 10;
+    x = 20;
+    print(f"x = {x}");
+}
+```
+
+```{testoutput}
+x = 20
+```
+
+The compound assignment operators `+=`. `-=`, `*=`, `/=`, `%=` perform the operation
+on the binding on the left-hand side and the right-hand side and then assign the
+result to the left-hand side.
+
+```roto
+fn main() {
+    let x = 10;
+    x += 20;   // equivalent to x = x + 20
+    print(f"x = {x}");
+}
+```
+
+```{testoutput}
+x = 30
+```
+
+The left-hand side of an assignment operator currently must be a path (so not
+for example a function call).
+
+### Precedence
+
+The precedence of operators in Roto is defined as follows, from strong
+precedence to weak precedence:
+
+| Operator                          | Associativity       | Reference                                   |
+| --------------------------------- | ------------------- | ------------------------------------------- |
+| `?`                               |                     | {ref}`lang_optionals`                       |
+| Unary `-`, `!`                    |                     | {ref}`lang_arithmetic`, {ref}`lang_logical` |
+| `**`                              | Left to right       | {ref}`lang_arithmetic`                      |
+| `*`, `/`, `%`                     | Left to right       | {ref}`lang_arithmetic`                      |
+| `+`, `-`                          | Left to right       | {ref}`lang_arithmetic`                      |
+| `\|>`                             | Left to right       | {ref}`lang_pipe`                            |
+| `==`, `!=`, `<`, `>`, `<=`, `>=`  | Require parentheses | {ref}`lang_comparison`                      |
+| `&&`, `\|\|`                      | Require parentheses | {ref}`lang_logical`                         |
+| `=`, `+=`, `-=`, `*=`, `/=`, `%=` |                     | {ref}`lang_assignment`                      |
 
 ## Control Flow
 
@@ -703,7 +857,7 @@ arms should be separated with commas, unless the expression is a block,
 i.e., when it is wrapped in `{}`.
 
 The current implementation of this feature is very limited: you can only
-match against `variant` types and only match against the constructor,
+match against `enum` types and only match against the constructor,
 not against the contents of the constructor. See [issue
 124](https://codeberg.org/NLnetLabs/roto/issues/124) for the status of
 these limitations.
@@ -720,11 +874,11 @@ match x {
 ```
 
 :::{note}
-In contrast with Rust, Roto currently doesn't use
-the full path to the `variant` constructor, but only the name. So
-`Option.None` is not allowed as a pattern, but `None` is. This will
-probably change once `match` expressions become more general.
-::::
+In contrast with Rust, Roto currently doesn't use the full path to the `enum`
+constructor, but only the name. So `Option.None` is not allowed as a pattern,
+but `None` is. This will probably change once `match` expressions become more
+general.
+:::
 
 (lang_while)=
 ### While Loops
@@ -739,7 +893,7 @@ while i < 10 {
 }
 ```
 
-A `while` loop is an expression of the type `()`. Like with `if`,
+A `while` loop is an expression of the type [`()`](#lang_unit). Like with `if`,
 `while` does not require parentheses around the condition.
 
 (lang_for)=
@@ -756,8 +910,44 @@ for x in [1, 2, 3, 4] {
 }
 ```
 
-A `for` loop is an expression of the type `()`. Like with `if`, `while`
-does not require parentheses around the condition.
+A `for` loop is an expression of the type [`()`](#lang_unit). Like with `if`,
+`for` does not require parentheses around the condition.
+
+(lang_break_continue)=
+### Break and continue
+
+The `break` keyword aborts the execution of the closest surrounding loop.
+
+```roto
+for x in [1, 2, 3, 4] {
+    if x == 3 {
+        break;
+    }
+    print(f"{x}");
+}
+```
+
+:::{testoutput}
+1
+2
+:::
+
+The `continue` keyword skips the rest of the current loop iteration and starts
+the next one.
+
+```roto
+for x in [1, 2, 3, 4] {
+    if x % 2 == 0 {
+        continue;
+    }
+    print(f"{x}");
+}
+```
+
+:::{testoutput}
+1
+3
+:::
 
 ## Functions
 
@@ -984,13 +1174,13 @@ Files adjacent to `pkg.roto` are submodules of `pkg`. For example, a
 file called `foo.roto` will define the module `pkg.foo`.
 
 A directory next to `pkg.roto` will also be a submodule if it contains
-a file called `lib.roto`. A file `foo/lib.roto` is therefore equivalent
+a file called `mod.roto`. A file `foo/mod.roto` is therefore equivalent
 to `foo.roto` and defines the module called `pkg.foo`. We can do this
 recursively, so we can define the module `pkg.foo.bar` with either a
-file called `foo/bar.roto` or `foo/bar/lib.roto` and so forth.
+file called `foo/bar.roto` or `foo/bar/mod.roto` and so forth.
 
-The files `foo.roto` and `foo/lib.roto` cannot both exist and only
-`foo/lib.roto` can have submodules.
+The files `foo.roto` and `foo/mod.roto` cannot both exist and only
+`foo/mod.roto` can have submodules.
 
 An item such as a function, filtermap or type can be used from other
 modules in a couple of ways. To access them, we must know the path,
@@ -1003,7 +1193,7 @@ For the following examples, we will work with the following files:
 ``` 
 pkg.roto
 foo.roto
-bar/lib.roto
+bar/mod.roto
 bar/baz.roto
 ```
 
@@ -1104,6 +1294,37 @@ fn use_foo(x: i32, choice: bool) -> i32 {
     }
 }
 ```
+
+(lang_keywords)=
+## Keywords
+
+The following keywords are used by the language and cannot be used as identifiers:
+
+- `accept`
+- `break`
+- `const`
+- `continue`
+- `dep`
+- `else`
+- `enum`
+- `filter`
+- `filtermap`
+- `for`
+- `fn`
+- `if`
+- `import`
+- `in`
+- `let`
+- `match`
+- `pkg`
+- `record`
+- `record`
+- `reject`
+- `return`
+- `std`
+- `super`
+- `test`
+- `while`
 
 ## Next Steps
 

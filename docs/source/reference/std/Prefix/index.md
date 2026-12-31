@@ -13,6 +13,8 @@ let b = 192.0.0.0 / 24;
 `````
 
 
+## Methods
+
 ````{roto:method} Prefix.addr(self: Prefix) -> IpAddr
 Returns the IP address part of a prefix.
 ````

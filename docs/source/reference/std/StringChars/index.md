@@ -4,6 +4,8 @@ A view into a string indexed by chars.
 `````
 
 
+## Methods
+
 ````{roto:method} StringChars.get(self: StringChars, idx: u64) -> Option[char]
 Get the nth character of this string.
 ````

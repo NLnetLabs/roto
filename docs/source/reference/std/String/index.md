@@ -15,6 +15,8 @@ with an `f`.
 `````
 
 
+## Methods
+
 ````{roto:method} String.append(self: String, other: String) -> String
 Append a string to another, creating a new string.
 

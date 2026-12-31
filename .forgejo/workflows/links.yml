@@ -10,6 +10,9 @@ jobs:
   linkChecker:
     runs-on: ubuntu-latest
     steps:
+      - name: Install uv
+        run: curl -LsSf https://astral.sh/uv/install.sh | sh
+
       # Cache lychee results (e.g. to avoid hitting rate limits)
       - name: Restore lychee cache
         id: restore-cache
@@ -20,6 +23,10 @@ jobs:
           restore-keys: cache-lychee-
 
       - uses: actions/checkout@v7
+
+      - name: Build the docs
+        run: |
+          uv run - make html
 
       - name: Link Checker
         id: lychee
@@ -36,6 +43,7 @@ jobs:
             --max-concurrency 1
             --exclude "file://"
             --exclude "https://codeberg.org/NLnetLabs/roto/pulls"
+            --root-dir "docs/build/html"
             --no-progress
             .
         env:

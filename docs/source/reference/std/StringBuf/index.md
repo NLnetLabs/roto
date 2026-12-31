@@ -8,6 +8,8 @@ of this type is much cheaper than using `+` or `String.append`.
 `````
 
 
+## Methods
+
 ````{roto:method} StringBuf.as_string(self: StringBuf) -> String
 Get the underlying `String` of this `StringBuf`.
 ````

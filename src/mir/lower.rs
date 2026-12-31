@@ -9,7 +9,7 @@ use super::{
 };
 
 use crate::{
-    ast::{self, CompoundAssignOp, Expr, Identifier, IntType, Literal},
+    ast::{self, AssignOp, Expr, Identifier, IntType, Literal},
     ice,
     ir_printer::{IrPrinter, Printable},
     label::{LabelRef, LabelStore},
@@ -543,8 +543,7 @@ impl<'r> Lowerer<'r> {
             ast::Expr::List(list) => self.list(id, list),
             ast::Expr::Not(expr) => self.not(expr),
             ast::Expr::Negate(expr) => self.negate(expr),
-            ast::Expr::Assign(expr, field) => self.assign(expr, field),
-            ast::Expr::CompoundAssign(c) => self.compound_assign(c),
+            ast::Expr::Assign(c) => self.compound_assign(c),
             ast::Expr::BinOp(left, op, right) => self.binop(left, op, right),
             ast::Expr::IfElse(condition, then, r#else) => {
                 self.if_else(id, condition, then, r#else)
@@ -1075,13 +1074,14 @@ impl<'r> Lowerer<'r> {
         Value::Const(ast::Literal::Unit, TyRef::UNIT)
     }
 
-    fn compound_assign(&mut self, c: &ast::CompoundAssign) -> Value {
+    fn compound_assign(&mut self, c: &ast::Assign) -> Value {
         let op = match c.op.node {
-            CompoundAssignOp::Add => ast::BinOp::Add,
-            CompoundAssignOp::Sub => ast::BinOp::Sub,
-            CompoundAssignOp::Mul => ast::BinOp::Mul,
-            CompoundAssignOp::Div => ast::BinOp::Div,
-            CompoundAssignOp::Mod => ast::BinOp::Mod,
+            AssignOp::Eq => return self.assign(&c.path, &c.expr),
+            AssignOp::Add => ast::BinOp::Add,
+            AssignOp::Sub => ast::BinOp::Sub,
+            AssignOp::Mul => ast::BinOp::Mul,
+            AssignOp::Div => ast::BinOp::Div,
+            AssignOp::Mod => ast::BinOp::Mod,
         };
         let left = Meta {
             id: c.path_expr_id,

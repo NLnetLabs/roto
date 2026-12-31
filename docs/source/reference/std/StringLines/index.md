@@ -4,6 +4,8 @@ A view into a string indexed by lines.
 `````
 
 
+## Methods
+
 ````{roto:method} StringLines.get(self: StringLines, idx: u64) -> Option[char]
 Get the nth line in this string.
 ````

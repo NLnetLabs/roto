@@ -27,6 +27,13 @@ BGP routing engine. It is made to integrate especially well with Rotonda, so
 that writing filters is as simple as possible. In addition, Roto can be easily
 embedded into any Rust application for general purpose scripting.
 
+<div class="quick-link-grid">
+    <a href="/writing/introduction.html">Getting Started</a>
+    <a href="/reference/language_reference.html">Language Reference</a>
+    <a href="/reference/syntax_overview.html">Syntax Overview</a>
+    <a href="/reference/std/index.html">Standard Library</a>
+</div>
+
 ## Features
 
  - Roto can be **embedded** into any Rust application. Rust types and functions
@@ -69,15 +76,6 @@ for your use case, we would love to hear from you!
 Roto is distributed under the terms of the BSD-3-clause license. See
 [LICENSE](https://codeberg.org/NLnetLabs/roto/src/branch/main/LICENSE) for
 details.
-
-::::{only} html
-
-:::{image} https://img.shields.io/mastodon/follow/109262826617293067?domain=https%3A%2F%2Ffosstodon.org&style=social
-:alt: Mastodon
-:target: https://fosstodon.org/@nlnetlabs
-:::
-
-::::
 
 :::{toctree}
 :maxdepth: 2
