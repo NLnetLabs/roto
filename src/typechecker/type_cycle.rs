@@ -103,6 +103,12 @@ fn visit<'a>(
             }
             Ok(())
         }
+        Type::Tuple(items) => {
+            for ty in items {
+                visit(types, visited, ty)?;
+            }
+            Ok(())
+        }
         Type::Name(ident) => visit_name(types, visited, ident.name),
     }
 }

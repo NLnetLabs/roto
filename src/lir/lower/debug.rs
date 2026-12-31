@@ -146,6 +146,38 @@ impl Lowerer<'_, '_> {
                 // do nothing
                 self.emit_return(None);
             }
+            Ty::Tuple(fields) => {
+                let fields = fields.clone();
+
+                self.emit_write_str(&buf_ptr, "(".to_string());
+
+                let mut builder = LayoutBuilder::new();
+                for (i, ty) in fields.iter().enumerate() {
+                    let Some(layout) = self.layout_of(*ty) else {
+                        // The record is uninhabited, so this never runs
+                        self.emit_return(None);
+                        return;
+                    };
+
+                    let new_offset = builder.add(&layout);
+                    let field_ptr =
+                        self.offset(val_ptr.clone(), new_offset as u32);
+
+                    if i != 0 {
+                        self.emit_write_str(&buf_ptr, ", ".to_string());
+                    }
+                    self.call_debug_of(&buf_ptr, field_ptr, *ty);
+                }
+
+                // Add a trailing comma if it's a single element
+                if fields.len() == 1 {
+                    self.emit_write_str(&buf_ptr, ",)");
+                } else {
+                    self.emit_write_str(&buf_ptr, ")");
+                }
+
+                self.emit_return(None);
+            }
             Ty::Record(fields) => {
                 let fields = fields.clone();
 
@@ -261,7 +293,7 @@ impl Lowerer<'_, '_> {
                     self.emit_return(None);
                 }
             }
-            _ => {
+            Ty::Primitive(_) | Ty::List(_) | Ty::Runtime(_) => {
                 let debug_fn = self.get_runtime_debug(ty);
                 self.emit(Instruction::Debug {
                     buf: buf_ptr.into(),

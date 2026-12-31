@@ -129,6 +129,7 @@ impl Lowerer<'_, '_> {
             Ty::Record(fields) => {
                 fields.iter().any(|&(_, t)| self.needs_clone(t))
             }
+            Ty::Tuple(fields) => fields.iter().any(|&t| self.needs_clone(t)),
             Ty::Enum(variants) => variants
                 .iter()
                 .flat_map(|v| &v.1)
@@ -263,9 +264,13 @@ impl Lowerer<'_, '_> {
             Ty::Unit | Ty::Never => {
                 self.emit_return(None);
             }
-            Ty::Record(fields) => {
+            Ty::Tuple(fields) => {
                 let fields = fields.clone();
-                self.generate_clone_body_record(return_var, root_var, &fields)
+                self.generate_clone_body_tuple(return_var, root_var, &fields)
+            }
+            Ty::Record(fields) => {
+                let fields: Vec<_> = fields.iter().map(|(_, t)| *t).collect();
+                self.generate_clone_body_tuple(return_var, root_var, &fields)
             }
             Ty::Enum(variants) => {
                 let variants = variants.clone();
@@ -294,14 +299,14 @@ impl Lowerer<'_, '_> {
         }
     }
 
-    fn generate_clone_body_record(
+    fn generate_clone_body_tuple(
         &mut self,
         return_var: Var,
         root_var: Var,
-        fields: &[(Identifier, TyRef)],
+        fields: &[TyRef],
     ) {
         let mut builder = LayoutBuilder::new();
-        for &(_, ty) in fields {
+        for &ty in fields {
             let Some(layout) = self.layout_of(ty) else {
                 continue;
             };

@@ -138,6 +138,20 @@ impl Lowerer<'_, '_> {
                 // do nothing
                 self.emit_return(None);
             }
+            Ty::Tuple(fields) => {
+                let mut builder = LayoutBuilder::new();
+                for ty in fields.clone() {
+                    let Some(layout) = self.layout_of(ty) else {
+                        continue;
+                    };
+
+                    let new_offset = builder.add(&layout);
+                    let field_ptr =
+                        self.offset(val_ptr.clone(), new_offset as u32);
+                    self.call_hash_of(field_ptr, hasher_ptr.clone(), ty);
+                }
+                self.emit_return(None);
+            }
             Ty::Record(fields) => {
                 let mut builder = LayoutBuilder::new();
                 for (_, ty) in fields.clone() {
@@ -227,7 +241,7 @@ impl Lowerer<'_, '_> {
                     self.emit_return(None);
                 }
             }
-            _ => {
+            Ty::Primitive(_) | Ty::List(_) | Ty::Runtime(_) => {
                 let hash_fn = self.get_runtime_hash(ty);
                 self.emit(Instruction::Hash {
                     hasher: hasher_ptr.into(),

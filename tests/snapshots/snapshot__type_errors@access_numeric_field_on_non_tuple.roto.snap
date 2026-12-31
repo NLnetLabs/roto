@@ -1,0 +1,14 @@
+---
+source: tests/snapshot.rs
+expression: string
+input_file: tests/scripts/type_errors/access_numeric_field_on_non_tuple.roto
+---
+Error: Type error: type `{integer}` does not have numeric fields
+   ╭─[ tests/scripts/type_errors/access_numeric_field_on_non_tuple.roto:3:7 ]
+   │
+ 3 │     x.3;
+   │       ┬  
+   │       ╰── no such field
+   │ 
+   │ Note: only tuples have numeric fields
+───╯

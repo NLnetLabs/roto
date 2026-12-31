@@ -5,7 +5,7 @@ use std::{fmt::Display, vec};
 use crate::{
     ast::{Expr, Identifier, Path},
     parser::meta::{Meta, MetaId},
-    typechecker::scope::Declaration,
+    typechecker::scope::{Declaration, ScopeRef},
 };
 
 use super::{
@@ -627,6 +627,44 @@ impl TypeChecker {
             "you can only assign to a variable or fields of a variable"
                 .into(),
         );
+        err
+    }
+
+    pub fn error_does_not_have_fields(
+        &self,
+        ty: &Type,
+        scope: ScopeRef,
+        field_idx: &Meta<usize>,
+    ) -> TypeError {
+        let mut err = self.error_simple(
+            format!(
+                "type `{}` does not have numeric fields",
+                ty.display(scope, &self.type_info)
+            ),
+            "no such field",
+            field_idx.id,
+        );
+        err.notes.push("only tuples have numeric fields".into());
+        err
+    }
+
+    pub fn error_no_such_numeric_field(
+        &self,
+        ty: &[Type],
+        scope: ScopeRef,
+        field_idx: &Meta<usize>,
+    ) -> TypeError {
+        let mut err = self.error_simple(
+            format!(
+                "no field `{}` on type `{}`",
+                field_idx,
+                Type::Tuple(ty.to_vec()).display(scope, &self.type_info)
+            ),
+            "no such field",
+            field_idx.id,
+        );
+        err.notes
+            .push(format!("this tuple type has {} fields.", ty.len()));
         err
     }
 }

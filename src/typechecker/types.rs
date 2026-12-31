@@ -115,6 +115,7 @@ pub enum Type {
     Unit,
     Never,
     Record(Vec<(Meta<Identifier>, Type)>),
+    Tuple(Vec<Type>),
     Function(Vec<Type>, Box<Type>),
     Name(TypeName),
 }
@@ -392,6 +393,19 @@ impl TypeDisplay for Type {
                                 t.display(relative_to, type_info)
                             )
                         })
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
+            }
+            Type::Tuple(items) => {
+                write!(
+                    f,
+                    "({})",
+                    items
+                        .iter()
+                        .map(|t| t
+                            .display(relative_to, type_info)
+                            .to_string())
                         .collect::<Vec<_>>()
                         .join(", ")
                 )

@@ -1,0 +1,14 @@
+---
+source: tests/snapshot.rs
+expression: string
+input_file: tests/scripts/type_errors/access_numeric_field_out_of_range.roto
+---
+Error: Type error: no field `3` on type `({integer}, {integer}, {integer})`
+   ╭─[ tests/scripts/type_errors/access_numeric_field_out_of_range.roto:3:7 ]
+   │
+ 3 │     x.3;
+   │       ┬  
+   │       ╰── no such field
+   │ 
+   │ Note: this tuple type has 3 fields.
+───╯

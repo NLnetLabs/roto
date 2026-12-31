@@ -7026,6 +7026,40 @@ fn debug_empty_map() {
 }
 
 #[test]
+fn debug_tuple() {
+    let s = src!(
+        r#"
+        fn main() -> String {
+            let x = (10, "hello");
+            std.debug(x)
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> RotoString>("main").unwrap();
+
+    assert_eq!(f.call(), r#"(10, "hello")"#.into());
+}
+
+#[test]
+fn debug_single_element_tuple() {
+    let s = src!(
+        r#"
+        fn main() -> String {
+            let x = (10,);
+            std.debug(x)
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> RotoString>("main").unwrap();
+
+    assert_eq!(f.call(), "(10,)".into());
+}
+
+#[test]
 fn map_insert() {
     let s = src!(
         r#"
@@ -7265,4 +7299,107 @@ fn pipe2() {
         .get_function::<fn(RotoString) -> RotoString>("greet")
         .unwrap();
     assert_eq!(greet.call("Roto".into()), "Hello, Roto!".into());
+}
+
+#[test]
+fn tuple() {
+    let s = src!(
+        r#"
+        fn main() -> i32 {
+            let x = (10, 20);
+            x.0 + x.1
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> i32>("main").unwrap();
+
+    assert_eq!(f.call(), 30);
+}
+
+#[test]
+fn tuple_with_trailing_comma() {
+    let s = src!(
+        r#"
+        fn main() -> i32 {
+            let x = (10, 20,);
+            x.0 + x.1
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> i32>("main").unwrap();
+
+    assert_eq!(f.call(), 30);
+}
+
+#[test]
+fn not_a_tuple() {
+    let s = src!(
+        r#"
+        fn main() -> i32 {
+            let x = (10);
+            x + 20
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> i32>("main").unwrap();
+
+    assert_eq!(f.call(), 30);
+}
+
+#[test]
+fn single_element_tuple() {
+    let s = src!(
+        r#"
+        fn main() -> i32 {
+            let x = (10,);
+            x.0 + 20
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> i32>("main").unwrap();
+
+    assert_eq!(f.call(), 30);
+}
+
+#[test]
+fn nested_tuple() {
+    let s = src!(
+        r#"
+        fn main() -> i32 {
+            let x = ((10, 20), (30, 40));
+            x.0.0 + x.0.1 + x.1.0 + x.1.1
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> i32>("main").unwrap();
+
+    assert_eq!(f.call(), 100);
+}
+
+#[test]
+fn float_like_tuple_index() {
+    let s = src!(
+        r#"
+        fn main() -> i32 {
+            let x = ({e10: 10},);
+            x.
+            0.e10
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> i32>("main").unwrap();
+
+    assert_eq!(f.call(), 10);
 }
