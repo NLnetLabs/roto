@@ -7319,6 +7319,23 @@ fn tuple() {
 }
 
 #[test]
+fn tuple_explicit_type() {
+    let s = src!(
+        r#"
+        fn main() -> i32 {
+            let x: (i32, i32) = (10, 20);
+            x.0 + x.1
+        }
+        "#
+    );
+
+    let mut pkg = compile(s);
+    let f = pkg.get_function::<fn() -> i32>("main").unwrap();
+
+    assert_eq!(f.call(), 30);
+}
+
+#[test]
 fn tuple_with_trailing_comma() {
     let s = src!(
         r#"

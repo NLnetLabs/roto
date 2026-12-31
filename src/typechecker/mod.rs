@@ -1485,6 +1485,17 @@ impl TypeChecker {
                 self.type_info.unionfind.set(var, Name(name.clone()));
                 Name(name)
             }
+            (Tuple(a_fields), Tuple(b_fields)) => {
+                if a_fields.len() != b_fields.len() {
+                    return None;
+                }
+
+                for (a, b) in a_fields.iter().zip(&b_fields) {
+                    self.unify_inner(a, b)?;
+                }
+
+                Tuple(a_fields)
+            }
             // Type names unify if they have the same name and their arguments
             // can be unified.
             (Name(a), Name(b)) => {
