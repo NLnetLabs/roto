@@ -722,6 +722,9 @@ fn default_deep(ti: &mut TypeInfo, ty: &Type) -> Type {
                 .map(|(n, t)| (n.clone(), default_deep(ti, t)))
                 .collect(),
         ),
+        Type::Tuple(items) => {
+            Type::Tuple(items.iter().map(|t| default_deep(ti, t)).collect())
+        }
         Type::Name(TypeName { name, arguments }) => Type::Name(TypeName {
             name,
             arguments: arguments
@@ -729,7 +732,11 @@ fn default_deep(ti: &mut TypeInfo, ty: &Type) -> Type {
                 .map(|t| default_deep(ti, t))
                 .collect(),
         }),
-        t => t,
+        t @ (Type::Var(_)
+        | Type::ExplicitVar(_)
+        | Type::Unit
+        | Type::Never
+        | Type::Function(..)) => t,
     }
 }
 
@@ -748,10 +755,13 @@ fn unstorable(ty: &Type) -> Option<Unstorable> {
         Type::Record(fields) | Type::RecordVar(_, fields) => {
             fields.iter().find_map(|(_, t)| unstorable(t))
         }
+        Type::Tuple(items) => items.iter().find_map(unstorable),
         Type::Name(TypeName { arguments, .. }) => {
             arguments.iter().find_map(unstorable)
         }
-        _ => None,
+        Type::IntVar(..) | Type::FloatVar(_) | Type::Unit | Type::Never => {
+            None
+        }
     }
 }
 
