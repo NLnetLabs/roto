@@ -1,3 +1,4 @@
+use std::fmt::Debug;
 use std::hash::Hash;
 use std::sync::{Arc, Mutex};
 
@@ -9,6 +10,13 @@ pub struct StringBuf(Arc<Mutex<std::string::String>>);
 impl Hash for StringBuf {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         self.0.lock().unwrap().hash(state);
+    }
+}
+
+impl Debug for StringBuf {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let s = self.0.lock().unwrap();
+        Debug::fmt(&*s, f)
     }
 }
 

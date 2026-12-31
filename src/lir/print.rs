@@ -391,6 +391,20 @@ impl Printable for Instruction {
                     val.print(printer),
                 )
             }
+            Debug { buf, val, debug_fn } => {
+                format!(
+                    "debug({}, {}, with={debug_fn:?})",
+                    buf.print(printer),
+                    val.print(printer),
+                )
+            }
+            WriteStr {
+                buf,
+                string,
+                write_fn: _,
+            } => {
+                format!("write_str({}, {:?})", buf.print(printer), string,)
+            }
             Drop { var, drop: None } => {
                 format!("mem::drop({}, noop)", var.print(printer))
             }

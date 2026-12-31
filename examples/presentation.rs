@@ -23,7 +23,7 @@ mod hidden {
     };
 
     #[allow(dead_code)]
-    #[derive(Clone, Hash, PartialEq)]
+    #[derive(Clone, Hash, PartialEq, Debug)]
     pub enum RotondaRoute {
         Ipv4Unicast(RouteWorkshop<Ipv4UnicastNlri>),
         Ipv6Unicast(RouteWorkshop<Ipv6UnicastNlri>),
@@ -74,7 +74,7 @@ use hidden::*;
 type Func =
     TypedFunc<NoCtx, fn(Val<Log>, Val<RotondaRoute>) -> Verdict<(), ()>>;
 
-#[derive(Clone, Copy, Hash, PartialEq, Eq)]
+#[derive(Clone, Copy, Hash, PartialEq, Eq, Debug)]
 struct Log(*mut OutputStream<Output>);
 
 unsafe impl Send for Log {}

@@ -777,6 +777,19 @@ pub fn eval(
                     (hash_fn)(hasher as *mut std::hash::DefaultHasher, val)
                 };
             }
+            Instruction::Debug { buf, val, debug_fn } => {
+                let &IrValue::Pointer(buf) = eval_operand(&vars, buf) else {
+                    panic!()
+                };
+
+                let &IrValue::Pointer(val) = eval_operand(&vars, val) else {
+                    panic!()
+                };
+
+                let buf = mem.get(buf);
+                let val = mem.get(val);
+                unsafe { (debug_fn)(buf as *mut String, val) };
+            }
             Instruction::InitString {
                 to,
                 string,
@@ -792,6 +805,20 @@ pub fn eval(
                     )
                 };
                 vars.insert(to.clone(), IrValue::Pointer(ptr));
+            }
+            Instruction::WriteStr {
+                buf,
+                string,
+                write_fn: _,
+            } => {
+                let &IrValue::Pointer(buf) = eval_operand(&vars, buf) else {
+                    panic!()
+                };
+
+                let buf = mem.get(buf) as *mut String;
+                // SAFETY: `buf` points to the initialized `String` that the debug
+                // function received, and nothing else accesses it during this call.
+                unsafe { &mut *buf }.push_str(string);
             }
         }
 

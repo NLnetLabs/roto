@@ -10,6 +10,7 @@
 use std::{
     any::{TypeId, type_name},
     collections::HashMap,
+    fmt::{Debug, Display, Write},
     hash::{DefaultHasher, Hash, Hasher},
     net::IpAddr,
     sync::{LazyLock, Mutex},
@@ -34,7 +35,7 @@ pub(crate) use string::{StringBytes, StringChars, StringLines};
 pub(crate) use string_buf::StringBuf;
 pub use val::Val;
 pub use verdict::Verdict;
-pub(crate) use vtable::{CloneFn, DropFn, EqFn, HashFn, VTable};
+pub(crate) use vtable::{CloneFn, DebugFn, DropFn, EqFn, HashFn, VTable};
 
 mod dyn_val;
 pub(crate) mod list;
@@ -197,6 +198,9 @@ pub trait Value: Sized + 'static {
 
     /// Hash this value
     fn hash(this: &Self::Transformed, hasher: &mut DefaultHasher);
+
+    /// Append debug representation of the this value to the string buffer
+    fn debug(this: &Self::Transformed, buf: &mut String);
 }
 
 #[cfg(test)]
@@ -279,6 +283,21 @@ where
             }
         }
     }
+
+    fn debug(this: &Self::Transformed, buf: &mut String) {
+        match this {
+            Verdict::Accept(x) => {
+                buf.push_str("Accept(");
+                A::debug(x, buf);
+                buf.push(')');
+            }
+            Verdict::Reject(x) => {
+                buf.push_str("Reject(");
+                R::debug(x, buf);
+                buf.push(')');
+            }
+        }
+    }
 }
 
 #[sealed]
@@ -325,6 +344,21 @@ where
             }
         }
     }
+
+    fn debug(this: &Self::Transformed, buf: &mut String) {
+        match this {
+            RotoResult::Ok(x) => {
+                buf.push_str("Ok(");
+                T::debug(x, buf);
+                buf.push(')');
+            }
+            RotoResult::Err(x) => {
+                buf.push_str("Err(");
+                E::debug(x, buf);
+                buf.push(')');
+            }
+        }
+    }
 }
 
 #[sealed]
@@ -365,6 +399,19 @@ impl<T: Value> Value for Option<T> {
             }
         }
     }
+
+    fn debug(this: &Self::Transformed, buf: &mut String) {
+        match this {
+            RotoOption::Some(x) => {
+                buf.push_str("Some(");
+                T::debug(x, buf);
+                buf.push(')');
+            }
+            RotoOption::None => {
+                buf.push_str("None");
+            }
+        }
+    }
 }
 
 impl<T> Param<Val<T>> for *mut T {
@@ -389,7 +436,9 @@ impl<T> Param<Val<T>> for *mut T {
 }
 
 #[sealed]
-impl<T: 'static + Clone + PartialEq + Hash + Send + Sync> Value for Val<T> {
+impl<T: 'static + Clone + PartialEq + Hash + Send + Sync + Debug> Value
+    for Val<T>
+{
     type Transformed = Self;
     type AsParam = *mut T;
 
@@ -416,6 +465,10 @@ impl<T: 'static + Clone + PartialEq + Hash + Send + Sync> Value for Val<T> {
     fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         Hash::hash(this, h)
     }
+
+    fn debug(this: &Self::Transformed, buf: &mut String) {
+        write_debug(&this.0, buf);
+    }
 }
 
 #[sealed]
@@ -438,6 +491,10 @@ impl Value for IpAddr {
 
     fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         Hash::hash(this, h)
+    }
+
+    fn debug(this: &Self::Transformed, buf: &mut String) {
+        write_display(this, buf);
     }
 }
 
@@ -462,6 +519,10 @@ impl Value for Prefix {
     fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         Hash::hash(this, h)
     }
+
+    fn debug(this: &Self::Transformed, buf: &mut String) {
+        write_display(this, buf);
+    }
 }
 
 #[sealed]
@@ -484,6 +545,10 @@ impl Value for RotoString {
 
     fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         Hash::hash(this, h)
+    }
+
+    fn debug(this: &Self::Transformed, buf: &mut String) {
+        write_debug(this, buf);
     }
 }
 
@@ -508,6 +573,10 @@ impl Value for StringBytes {
     fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         Hash::hash(this, h)
     }
+
+    fn debug(this: &Self::Transformed, buf: &mut String) {
+        write_debug(this, buf);
+    }
 }
 
 #[sealed]
@@ -530,6 +599,10 @@ impl Value for StringChars {
 
     fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         Hash::hash(this, h)
+    }
+
+    fn debug(this: &Self::Transformed, buf: &mut String) {
+        write_debug(this, buf);
     }
 }
 
@@ -554,6 +627,10 @@ impl Value for StringLines {
     fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         Hash::hash(this, h)
     }
+
+    fn debug(this: &Self::Transformed, buf: &mut String) {
+        write_debug(this, buf);
+    }
 }
 
 #[sealed]
@@ -575,6 +652,10 @@ impl Value for ErasedList {
 
     fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         ErasedList::hash_impl(this, h)
+    }
+
+    fn debug(this: &Self::Transformed, buf: &mut String) {
+        ErasedList::debug_impl(this, buf)
     }
 }
 
@@ -602,6 +683,10 @@ impl<T: Value> Value for List<T> {
     fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         this.hash_impl(h);
     }
+
+    fn debug(this: &Self::Transformed, buf: &mut String) {
+        this.debug_impl(buf);
+    }
 }
 
 #[sealed]
@@ -623,6 +708,10 @@ impl Value for ErasedMap {
 
     fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         this.hash_impl(h);
+    }
+
+    fn debug(this: &Self::Transformed, buf: &mut String) {
+        this.debug_impl(buf);
     }
 }
 
@@ -651,6 +740,10 @@ impl<K: Value, V: Value> Value for Map<K, V> {
     fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         this.hash_impl(h);
     }
+
+    fn debug(this: &Self::Transformed, buf: &mut String) {
+        this.debug_impl(buf);
+    }
 }
 
 #[sealed]
@@ -674,6 +767,10 @@ impl Value for VTable {
 
     fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         Hash::hash(this, h)
+    }
+
+    fn debug(_this: &Self::Transformed, _buf: &mut String) {
+        // this is undefined
     }
 }
 
@@ -714,6 +811,10 @@ impl Value for DynVal {
     }
 
     fn hash(_this: &Self::Transformed, _h: &mut DefaultHasher) {
+        // this is undefined
+    }
+
+    fn debug(_this: &Self::Transformed, _buf: &mut String) {
         // this is undefined
     }
 }
@@ -762,10 +863,17 @@ impl Value for () {
     fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
         Hash::hash(this, h)
     }
+
+    fn debug(_this: &Self::Transformed, buf: &mut String) {
+        buf.push_str("()");
+    }
 }
 
 macro_rules! simple_value {
     ($t:ty, $ir:ident, $p:path) => {
+        simple_value!($t, $ir, $p, write_debug);
+    };
+    ($t:ty, $ir:ident, $p:path, $d:path) => {
         #[cfg(test)]
         impl From<$t> for IrValue {
             fn from(value: $t) -> Self {
@@ -827,6 +935,10 @@ macro_rules! simple_value {
             fn hash(this: &Self::Transformed, h: &mut DefaultHasher) {
                 $p(this, h)
             }
+
+            fn debug(this: &Self::Transformed, buf: &mut String) {
+                $d(this, buf)
+            }
         }
     };
 }
@@ -837,6 +949,14 @@ fn hash_f32<H: Hasher>(x: &f32, hasher: &mut H) {
 
 fn hash_f64<H: Hasher>(x: &f64, hasher: &mut H) {
     u64::from_ne_bytes(x.to_ne_bytes()).hash(hasher)
+}
+
+fn write_debug<T: Debug>(x: &T, buf: &mut String) {
+    let _ = write!(buf, "{x:?}");
+}
+
+fn write_display<T: Display>(x: &T, buf: &mut String) {
+    let _ = write!(buf, "{x}");
 }
 
 simple_value!(bool, Bool, Hash::hash);
@@ -851,4 +971,4 @@ simple_value!(i64, I64, Hash::hash);
 simple_value!(f32, F32, hash_f32);
 simple_value!(f64, F64, hash_f64);
 simple_value!(char, Char, Hash::hash);
-simple_value!(Asn, Asn, Hash::hash);
+simple_value!(Asn, Asn, Hash::hash, write_display);

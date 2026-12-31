@@ -36,7 +36,7 @@ use crate::{
         self,
         scope::{ResolvedName, ScopeRef},
     },
-    value::{CloneFn, DropFn, EqFn, HashFn, RotoString},
+    value::{CloneFn, DebugFn, DropFn, EqFn, HashFn, RotoString},
 };
 #[cfg(test)]
 pub use eval::Memory;
@@ -229,6 +229,22 @@ pub enum Instruction {
         val: Operand,
         /// Pointer to the hash implementation of the type
         hash_fn: HashFn,
+    },
+
+    /// Append the debug representation to string buffer with
+    /// a Rust debug function
+    Debug {
+        buf: Operand,
+        val: Operand,
+        /// Pointer to the Debug implementation of the type
+        debug_fn: DebugFn,
+    },
+
+    /// Write string to the buffer with a Rust function
+    WriteStr {
+        buf: Operand,
+        string: String,
+        write_fn: unsafe extern "C" fn(*mut String, *const u8, u32),
     },
 
     /// Drop a value

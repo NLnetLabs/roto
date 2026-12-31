@@ -2,8 +2,8 @@
 
 use std::any::TypeId;
 
-use crate::runtime::{extern_eq, extern_hash};
-use crate::value::{CloneFn, DropFn, EqFn, HashFn, TypeDescription};
+use crate::runtime::{extern_debug, extern_eq, extern_hash};
+use crate::value::{CloneFn, DebugFn, DropFn, EqFn, HashFn, TypeDescription};
 use crate::{
     Location,
     ast::Identifier,
@@ -220,6 +220,7 @@ pub struct Type {
     pub(crate) movability: Movability,
     pub(crate) eq_fn: EqFn,
     pub(crate) hash_fn: HashFn,
+    pub(crate) debug_fn: DebugFn,
     pub(crate) location: Location,
 }
 
@@ -237,7 +238,7 @@ impl Type {
     /// use roto::value::Val;
     /// use roto::runtime::items::Type;
     ///
-    /// #[derive(Clone, Hash, PartialEq)]
+    /// #[derive(Clone, Hash, PartialEq, Debug)]
     /// struct Foo(i32);
     ///
     /// Type::clone::<Val<Foo>>("Foo", Vec::new(), "This is a foo!", location!()).unwrap();
@@ -268,7 +269,7 @@ impl Type {
     /// use roto::value::Val;
     /// use roto::runtime::items::Type;
     ///
-    /// #[derive(Clone, Copy, Hash, PartialEq)]
+    /// #[derive(Clone, Copy, Hash, PartialEq, Debug)]
     /// struct Foo(i32);
     ///
     /// Type::copy::<Val<Foo>>("Foo", Vec::new(), "This is a foo!", location!()).unwrap();
@@ -334,6 +335,8 @@ impl Type {
         // same as T::Transformed This way we get a more comprehensible API.
         let hash_fn = extern_hash::<T>;
 
+        let debug_fn = extern_debug::<T>;
+
         Ok(Self {
             ident: name,
             params,
@@ -344,6 +347,7 @@ impl Type {
             movability,
             eq_fn,
             hash_fn,
+            debug_fn,
             location,
         })
     }

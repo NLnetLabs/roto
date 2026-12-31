@@ -507,6 +507,20 @@ pub fn built_ins() -> Library {
             hasher.finish()
         }
 
+        /// Generate the debug representation of the value and return the result.
+        ///
+        /// This is not in the prelude, so you have to access it via `std.debug`.
+        #[vtables(T)]
+        #[sig = "fn[T](T) -> String"]
+        fn debug(v: VTable, x: DynVal) -> RotoString {
+            let mut buf = String::new();
+            unsafe { (v.debug_fn)(&raw mut buf, x.0) };
+            if let Some(f) = v.drop_fn {
+                unsafe { f(x.0) }
+            }
+            buf.into()
+        }
+
         /// The boolean type.
         ///
         /// This type has two possible values: `true` and `false`. Several

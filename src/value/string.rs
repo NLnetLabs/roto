@@ -198,6 +198,12 @@ impl StringBytes {
     }
 }
 
+impl std::fmt::Debug for StringBytes {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.0.fmt(f)
+    }
+}
+
 /// A view into a string indexed by code points.
 #[derive(Clone, Hash, PartialEq, Eq)]
 #[repr(transparent)]
@@ -253,6 +259,12 @@ impl StringChars {
         }
 
         list
+    }
+}
+
+impl std::fmt::Debug for StringChars {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.0.fmt(f)
     }
 }
 
@@ -321,6 +333,12 @@ impl StringLines {
     pub fn list(&self) -> List<RotoString> {
         // TODO: This could be optimized
         self.0.0.lines().map(Into::into).collect()
+    }
+}
+
+impl std::fmt::Debug for StringLines {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.0.fmt(f)
     }
 }
 

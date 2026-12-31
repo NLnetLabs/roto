@@ -1,4 +1,5 @@
 mod clones;
+mod debug;
 mod drops;
 mod eq;
 mod hash;
@@ -47,6 +48,8 @@ pub struct LowerCtx<'c> {
     pub eq_to_generate: VecDeque<TyRef>,
     /// Hash functions to generate at the end of lowering
     pub hash_to_generate: VecDeque<TyRef>,
+    /// Debug functions to generate at the end of lowering
+    pub debug_to_generate: VecDeque<TyRef>,
 }
 
 struct Lowerer<'c, 'r> {
@@ -103,6 +106,9 @@ impl Lowerer<'_, '_> {
 
         let hash_functions = Self::generate_hash_fns(ctx);
         all_functions.extend(hash_functions);
+
+        let debug_functions = Self::generate_debug_fns(ctx);
+        all_functions.extend(debug_functions);
 
         all_functions.append(&mut functions);
 
@@ -500,6 +506,17 @@ impl Lowerer<'_, '_> {
                 tmp.into()
             };
 
+            let debug_func_addr = {
+                let tmp = self.new_tmp(IrType::Pointer);
+                self.emit(Instruction::FunctionAddress {
+                    to: tmp.clone(),
+                    name: format!("::generated::debug_{type_id}").into(),
+                });
+                // We need to make sure that the debug function will be generated.
+                self.ctx.debug_to_generate.push_back(ty_ref);
+                tmp.into()
+            };
+
             let vtable_layout = Layout::of::<VTable>();
             let base = self.new_stack_slot(vtable_layout);
 
@@ -541,6 +558,10 @@ impl Lowerer<'_, '_> {
             let offset = builder.add(&Layout::of::<*mut ()>());
             let dst = self.offset(base.clone(), offset as u32).into();
             self.emit_write(dst, hash_func_addr);
+
+            let offset = builder.add(&Layout::of::<*mut ()>());
+            let dst = self.offset(base.clone(), offset as u32).into();
+            self.emit_write(dst, debug_func_addr);
 
             args.push(base.into());
             parameters.push((format!("vtable_{i}").into(), IrType::Pointer));
